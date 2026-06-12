@@ -1,0 +1,4128 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Місце злочину — VR Симулятор | © А.М. УДОД | DonDUVS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Literata:opsz,wght@7..72,300;7..72,400;7..72,600&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#050508;color:#d0ccc4;font-family:'Literata',serif;overflow:hidden;height:100vh;width:100vw}
+  canvas{display:block}
+
+  #ui{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:10}
+  #ui>*{pointer-events:auto}
+  .panel{background:rgba(8,8,12,.92);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px 18px}
+
+  #hud-top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .hud-badge{background:rgba(8,8,12,.92);backdrop-filter:blur(16px);border:1px solid rgba(200,50,40,.35);border-radius:10px;padding:12px 18px}
+  .hud-badge h1{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;color:#e04030;letter-spacing:2.5px;text-transform:uppercase}
+  .hud-badge .sub{font-size:11px;color:#776;margin-top:3px;font-family:'IBM Plex Mono',monospace;letter-spacing:.5px}
+  .ctrl-help{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#888;line-height:1.7}
+  .ctrl-help strong{color:#c04030;font-size:10px;letter-spacing:1.5px;display:block;margin-bottom:5px}
+  .ctrl-help kbd{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:3px;padding:1px 5px;font-size:10px;color:#bbb}
+
+  #hud-bottom{position:absolute;bottom:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+  #evidence-card{border-color:rgba(220,180,40,.4);max-width:420px;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}
+  #evidence-card.show{opacity:1;transform:translateY(0)}
+  #evidence-card .ev-num{font-family:'IBM Plex Mono',monospace;font-size:10px;color:#bba030;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+  #evidence-card h3{font-size:14px;color:#e8d870;margin-bottom:6px;font-weight:600}
+  #evidence-card p{font-size:12.5px;line-height:1.6;color:#b0a890}
+  #evidence-card .tag{display:inline-block;margin-top:8px;background:rgba(220,180,40,.12);border:1px solid rgba(220,180,40,.25);border-radius:5px;padding:2px 9px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#cca030;letter-spacing:.8px}
+
+  .btn-row{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .btn{background:rgba(8,8,12,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px 14px;color:#aaa;font-family:'IBM Plex Mono',monospace;font-size:10.5px;cursor:pointer;transition:all .2s;letter-spacing:.4px}
+  .btn:hover{background:rgba(200,50,40,.15);border-color:rgba(200,50,40,.4);color:#ddd}
+  .btn.on{background:rgba(200,50,40,.25);border-color:#c04030;color:#f06050}
+  .btn-vr{border-color:rgba(60,130,220,.5);color:#5aa8ee}
+  .btn-vr:hover{background:rgba(60,130,220,.2);border-color:#5aa8ee}
+
+  #crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none;z-index:5;opacity:.35}
+  #crosshair::before,#crosshair::after{content:'';position:absolute;background:rgba(255,255,255,.5)}
+  #crosshair::before{top:50%;left:2px;right:2px;height:1px}
+  #crosshair::after{left:50%;top:2px;bottom:2px;width:1px}
+
+  #load-screen{position:absolute;inset:0;background:#050508;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;transition:opacity 1s}
+  #load-screen.done{opacity:0;pointer-events:none}
+  .load-title{font-family:'IBM Plex Mono',monospace;font-size:12px;color:#c04030;letter-spacing:4px;text-transform:uppercase;animation:pulse 1.5s ease infinite}
+  .load-bar{width:180px;height:2px;background:rgba(255,255,255,.06);margin-top:18px;border-radius:1px;overflow:hidden}
+  .load-fill{height:100%;background:linear-gradient(90deg,#c04030,#e06050);width:0%;animation:fill 1.5s ease forwards}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+  @keyframes fill{0%{width:0}40%{width:55%}100%{width:100%}}
+
+  #toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'IBM Plex Mono',monospace;font-size:13px;color:#fff;background:rgba(0,0,0,.7);padding:10px 22px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:15;letter-spacing:1px}
+  #toast.show{opacity:1}
+
+  .quiz-opt{
+    display:block;width:100%;text-align:left;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+    border-radius:7px;padding:9px 12px;margin-bottom:6px;
+    color:#ccc;font-size:12px;line-height:1.4;cursor:pointer;
+    font-family:'Literata',serif;transition:all .2s;
+  }
+  .quiz-opt:hover{background:rgba(100,180,255,.12);border-color:rgba(100,180,255,.4);color:#fff}
+  .quiz-opt.correct{background:rgba(40,180,60,.25);border-color:#40bb40;color:#60ee60}
+  .quiz-opt.wrong{background:rgba(200,40,40,.2);border-color:#cc4040;color:#ee6060}
+  .quiz-opt.disabled{pointer-events:none;opacity:.6}
+</style>
+</head>
+<body>
+
+<div id="load-screen">
+  <div class="load-title">Завантаження сцени</div>
+  <div class="load-bar"><div class="load-fill"></div></div>
+  <div style="margin-top:30px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#555;letter-spacing:1px">© Усі права належать Самому класному і неповторному А.М. УДОДУ</div>
+</div>
+
+<!-- ===== SCENARIO MENU ===== -->
+<div id="scenario-menu" style="position:fixed;inset:0;background:linear-gradient(135deg,#0a0a12 0%,#15151f 100%);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;font-family:'IBM Plex Mono',monospace;overflow-y:auto">
+  <div style="text-align:center;margin-bottom:40px">
+    <div style="font-size:11px;color:#c04030;letter-spacing:6px;margin-bottom:10px">VR-СИМУЛЯТОР · ДонДУВС</div>
+    <h1 style="font-size:32px;color:#eee;letter-spacing:2px;margin-bottom:8px;font-weight:300">Огляд місця події</h1>
+    <p style="color:#777;font-size:13px;letter-spacing:1px">Оберіть сценарій тренування</p>
+  </div>
+
+  <div id="scenario-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;max-width:1100px;width:100%">
+    <!-- Cards inserted by JS -->
+  </div>
+
+  <div style="margin-top:36px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#555;letter-spacing:1px;text-align:center">© Усі права належать Самому класному і неповторному А.М. УДОДУ</div>
+</div>
+
+<style>
+  .scen-card{background:rgba(30,30,42,0.6);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:24px;cursor:pointer;transition:all 0.25s;backdrop-filter:blur(8px);position:relative;overflow:hidden}
+  .scen-card:hover:not(.disabled){background:rgba(40,40,55,0.8);border-color:rgba(192,64,48,0.5);transform:translateY(-2px);box-shadow:0 8px 24px rgba(192,64,48,0.15)}
+  .scen-card.disabled{opacity:0.4;cursor:not-allowed;filter:grayscale(0.5)}
+  .scen-card .scen-icon{font-size:42px;margin-bottom:14px;display:block}
+  .scen-card .scen-name{font-size:16px;color:#eee;letter-spacing:1px;margin-bottom:8px;font-weight:500}
+  .scen-card .scen-desc{font-size:11px;color:#888;line-height:1.6;letter-spacing:0.3px}
+  .scen-card .scen-tag{display:inline-block;font-size:9px;letter-spacing:1.5px;padding:3px 8px;border-radius:3px;margin-bottom:12px;text-transform:uppercase}
+  .scen-card .scen-meta{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);font-size:10px;color:#666;display:flex;justify-content:space-between}
+  .scen-card.tag-murder .scen-tag{background:rgba(192,64,48,0.2);color:#e88070}
+  .scen-card.tag-burglary .scen-tag{background:rgba(60,130,220,0.15);color:#7ab5e5}
+  .scen-card.tag-robbery .scen-tag{background:rgba(220,160,60,0.15);color:#e5b574}
+  .scen-card.tag-soon{opacity:0.5}
+  .scen-card.tag-soon .scen-tag{background:rgba(100,100,100,0.15);color:#888}
+</style>
+
+<div id="ui">
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+
+  <div id="hud-top">
+    <div class="hud-badge">
+      <h1>&#9888; Місце злочину</h1>
+      <div class="sub">КП №2026-0317 · кв.12, вул. Центральна, 15 · 07:45</div>
+      <div style="font-size:9px;color:#554;margin-top:4px;letter-spacing:.3px">© Усі права належать Самому класному і неповторному А.М. УДОДУ</div>
+    </div>
+    <div class="panel ctrl-help">
+      <strong>Огляд місця злочину</strong>
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> рух |
+      <kbd>Shift</kbd> присісти |
+      <kbd>F</kbd> ліхтарик<br>
+      <kbd>ЛКМ</kbd> — виявити доказ / підняти предмет / кинути<br>
+      <span style="color:#e8d870">Знайдіть усі 7 доказів! Предмети можна піднімати та кидати.</span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div id="evidence-card" class="panel">
+      <div class="ev-num"></div><h3></h3><p></p><span class="tag"></span>
+    </div>
+
+    <!-- Quiz panel -->
+    <div id="quiz-panel" class="panel" style="display:none;max-width:480px;border-color:rgba(100,180,255,.5)">
+      <div id="quiz-header" style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#5aa8ee;letter-spacing:1.5px;margin-bottom:6px"></div>
+      <div id="quiz-question" style="font-size:14px;color:#eee;margin-bottom:12px;line-height:1.5"></div>
+      <div id="quiz-options"></div>
+      <div id="quiz-feedback" style="margin-top:10px;font-size:12.5px;display:none"></div>
+    </div>
+
+    <!-- Results panel -->
+    <div id="results-panel" class="panel" style="display:none;max-width:500px;border-color:rgba(80,200,80,.5)">
+      <h3 style="color:#60cc60;font-size:15px;margin-bottom:8px">Огляд завершено!</h3>
+      <div id="results-body" style="font-size:13px;line-height:1.7;color:#bbb"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+      <div class="panel" id="game-counter" style="border-color:rgba(220,180,40,.4);text-align:center">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:#bba030;letter-spacing:1.5px;margin-bottom:2px">ЗНАЙДЕНО ДОКАЗІВ</div>
+        <div id="found-count" style="font-family:'IBM Plex Mono',monospace;font-size:28px;color:#e8d870;font-weight:700">0 / 7</div>
+        <div id="score-display" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#888;margin-top:2px">Балів: 0</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btn-uv" onclick="toggleUV()">УФ</button>
+        <button class="btn" id="btn-photo" onclick="takeScreenshot()">Фото</button>
+        <button class="btn" id="btn-music" onclick="toggleMusic()" title="Музика">♪</button>
+        <button class="btn" id="btn-exit" onclick="exitToMenu()" style="border-color:rgba(220,60,60,.5);color:#ee6060">⇦ Меню</button>
+        <button class="btn btn-vr" id="btn-vr" style="display:none" onclick="enterVR()">VR</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+
+// ================================================================
+//   CRIME SCENE VR v4 — CLEAN BUILD
+// ================================================================
+
+// --- Constants ---
+const ROOM_W = 10, ROOM_D = 10, ROOM_H = 3;
+const PLAYER_STAND = 2.2, PLAYER_CROUCH = 1.3;
+
+// --- Evidence database (changes per scenario) ---
+var EVIDENCE_BY_SCENARIO = {};
+
+// === MURDER scenario evidence (default) ===
+EVIDENCE_BY_SCENARIO.murder = [
+  { id:1, name:"Бризки крові на стіні", desc:"Середньо-швидкісні бризки. Кут ~40-50°. Патерн характерний для замаху топором. Не менше 3 ударів.",
+    type:"Біологічний", pos:[-2.5, 0.8, -4.8], color:0xcc3020,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження бризок крові?",
+        opts:["Хіміко-токсикологічну","Судово-медичну (біологічну)","Комп'ютерно-технічну","Балістичну"], correct:1 },
+      { q:"Як правильно вилучити зразки бризок крові зі стіни?",
+        opts:["Зішкребти ножем у пакет","Змиви на марлевий тампон, фотофіксація з масштабною лінійкою","Вирізати частину стіни лобзиком","Сфотографувати і не вилучати"], correct:1 }
+    ]},
+  { id:2, name:"Топор (знаряддя злочину)", desc:"Топор із дерев'яним держаком ~65 см, лезо ~14 см. Бурі плями на лезі. На підлозі, 1.3 м від тіла.",
+    type:"Знаряддя злочину", pos:[0.8, 0.02, -2.5], color:0xee4030,
+    quiz: [
+      { q:"Які експертизи необхідно призначити для дослідження топора?",
+        opts:["Тільки біологічну","Балістичну та вибухотехнічну","Дактилоскопічну, біологічну та трасологічну","Тільки трасологічну"], correct:2 },
+      { q:"Як правильно вилучити топор з місця злочину?",
+        opts:["Взяти рукою за середину держака","За кінці держака, у паперовий пакет, не торкаючись леза","Загорнути у поліетилен і покласти у відро","Винести в рукавичках за лезо"], correct:1 }
+    ]},
+  { id:3, name:"Об'ємний відбиток взуття", desc:"Розмір 43, протектор спортивного типу. Від дверей до столу.",
+    type:"Трасологічний", pos:[0.5, 0.01, 0.8], color:0xddaa20,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження відбитку взуття?",
+        opts:["Судово-медичну","Почеркознавчу","Трасологічну","Балістичну"], correct:2 },
+      { q:"Як правильно зафіксувати та вилучити об'ємний відбиток взуття?",
+        opts:["Сфотографувати з масштабною лінійкою, виготовити гіпсовий зліпок","Обвести крейдою і описати в протоколі","Вирізати ділянку підлоги","Зняти на відео без масштабу"], correct:0 }
+    ]},
+  { id:4, name:"Склянка з невідомою рідиною", desc:"200 мл, 1/3 прозорої рідини з різким запахом. Латентні відбитки на поверхні.",
+    type:"Хімічний", pos:[-0.3, 0.78, -3.4], color:0x30bb60,
+    quiz: [
+      { q:"Які експертизи необхідно призначити для дослідження склянки з рідиною?",
+        opts:["Тільки дактилоскопічну","Хіміко-токсикологічну та дактилоскопічну","Тільки молекулярно-генетичну","Вибухотехнічну"], correct:1 },
+      { q:"Як правильно вилучити склянку з рідиною?",
+        opts:["Перелити рідину в пластикову пляшку","Не торкаючись, накрити кришкою, упакувати в герметичну ємність","Вилити рідину і взяти тільки склянку","Протерти склянку і покласти в пакет"], correct:1 }
+    ]},
+  { id:5, name:"Тіло потерпілого", desc:"На спині, голова вправо. Калюжа крові. Трупні плями. Час смерті ~23:00-01:00.",
+    type:"Огляд тіла", pos:[0, 0.12, -2], color:0xffffff,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити першочергово щодо тіла потерпілого?",
+        opts:["Комп'ютерно-технічну","Почеркознавчу","Судово-медичну","Товарознавчу"], correct:2 },
+      { q:"Які першочергові дії щодо тіла на місці злочину?",
+        opts:["Негайно перевезти до моргу","Фотофіксація, огляд за участю судово-медичного експерта, опис у протоколі","Перевернути для огляду обличчя","Зняти одяг для дослідження"], correct:1 }
+    ]},
+  { id:6, name:"Смартфон (розбитий)", desc:"Екран тріснутий. Під диваном, 2.1 м від тіла. Останній дзвінок 23:17.",
+    type:"Цифровий", pos:[3.2, 0.05, -1.8], color:0x3090ee,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження смартфону?",
+        opts:["Трасологічну","Комп'ютерно-технічну (цифрову) та дактилоскопічну","Хіміко-токсикологічну","Судово-медичну"], correct:1 },
+      { q:"Як правильно вилучити смартфон з місця злочину?",
+        opts:["Увімкнути і перевірити дзвінки","Не вмикати, помістити в екрануючий пакет (Фарадея)","Покласти в кишеню і здати в лабораторію","Підключити зарядку і скопіювати дані"], correct:1 }
+    ]},
+  { id:7, name:"Латентні відбитки на дверній ручці", desc:"2+ комплекти. Петльовий тип. На внутрішній та зовнішній сторонах.",
+    type:"Дактилоскопічний", pos:[0, 1.05, 4.8], color:0xcc60dd,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження відбитків пальців?",
+        opts:["Балістичну","Почеркознавчу","Дактилоскопічну","Хімічну"], correct:2 },
+      { q:"Як правильно вилучити латентні відбитки з дверної ручки?",
+        opts:["Протерти ручку вологою серветкою","Обробити дактилоскопічним порошком, зняти на дактилоплівку","Зняти ручку і покласти в пакет без обробки","Сфотографувати без обробки"], correct:1 }
+    ]},
+];
+
+// === BURGLARY scenario evidence ===
+EVIDENCE_BY_SCENARIO.burglary = [
+  { id:1, name:"Слід проникнення (двері)", desc:"Двері вхідні зламані фомкою. Свіжі сколи на одвірку біля замка. Замок вирваний.",
+    type:"Трасологічний", pos:[0, 1.0, 4.8], color:0xddaa20,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження слідів злому на дверях?",
+        opts:["Балістичну","Почеркознавчу","Трасологічну (механоскопічну)","Біологічну"], correct:2 },
+      { q:"Як правильно зафіксувати сліди злому на дверній коробці?",
+        opts:["Сфотографувати з масштабною лінійкою, виготовити зліпок (силікон/паста)","Зчистити фрагмент стружки у пакет","Замазати слід для збереження","Описати словесно і не фотографувати"], correct:0 }
+    ]},
+  { id:2, name:"Знаряддя злому (фомка)", desc:"Металева монтировка ~50 см. Кинута біля дверей. Сліди фарби з одвірку на робочій частині.",
+    type:"Знаряддя", pos:[-2.0, 0.05, 3.8], color:0xee4030,
+    quiz: [
+      { q:"Які експертизи необхідно призначити для дослідження фомки?",
+        opts:["Тільки балістичну","Трасологічну, дактилоскопічну, можливо біологічну","Тільки судово-медичну","Почеркознавчу"], correct:1 },
+      { q:"Як правильно вилучити фомку з місця події?",
+        opts:["Взяти рукою посередині","За кінці (не торкаючись робочих поверхонь), упакувати в паперовий пакет","Загорнути в поліетилен з фарбою","Очистити від фарби перед упаковкою"], correct:1 }
+    ]},
+  { id:3, name:"Відкритий сейф", desc:"Сейф на тумбочці. Дверцята відчинені, замок зламаний свердлуванням. Викрадено готівку та документи.",
+    type:"Об'єкт посягання", pos:[-4.0, 1.2, -3.8], color:0xcc3020,
+    quiz: [
+      { q:"Які експертизи необхідно призначити для дослідження сейфа?",
+        opts:["Тільки балістичну","Трасологічну (механоскопічну), дактилоскопічну, металознавчу","Хіміко-токсикологічну","Почеркознавчу"], correct:1 },
+      { q:"Як правильно зафіксувати спосіб злому сейфа?",
+        opts:["Сфотографувати з різних ракурсів з масштабом, описати слід свердлування у протоколі","Розібрати сейф і дослідити в лабораторії","Закрити сейф щоб не пошкодити сліди","Зачистити сліди свердлування для аналізу"], correct:0 }
+    ]},
+  { id:4, name:"Відбитки пальців на склі шафи", desc:"3 латентних відбитки на скляних дверцятах серванту. Свіжі, петльовий тип.",
+    type:"Дактилоскопічний", pos:[-4.7, 1.4, 0.5], color:0xcc60dd,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження відбитків?",
+        opts:["Дактилоскопічну","Балістичну","Хімічну","Почеркознавчу"], correct:0 },
+      { q:"Як правильно вилучити латентні відбитки зі скла?",
+        opts:["Протерти скло порошком і не фотографувати","Обробити дактилоскопічним порошком, перенести на дактилоплівку, сфотографувати","Зняти скло цілком без обробки","Зробити змив тампоном"], correct:1 }
+    ]},
+  { id:5, name:"Слід взуття від вікна", desc:"Об'ємний слід (44 розмір, протектор «ялинка»). Веде від відкритого вікна до сейфа.",
+    type:"Трасологічний", pos:[-3.5, 0.01, -1.5], color:0xddaa20,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження сліду взуття?",
+        opts:["Судово-медичну","Трасологічну","Балістичну","Хімічну"], correct:1 },
+      { q:"Як правильно зафіксувати об'ємний слід взуття?",
+        opts:["Сфотографувати з масштабом, виготовити гіпсовий зліпок","Сфотографувати без масштабу","Замалювати від руки","Залити водою для збереження"], correct:0 }
+    ]},
+  { id:6, name:"Відкрите вікно (місце проникнення)", desc:"Вікно першого поверху. Москітна сітка зрізана ножем. На рамі сліди рукавички.",
+    type:"Огляд приміщення", pos:[-4.8, 1.6, 0], color:0x3090ee,
+    quiz: [
+      { q:"Яка експертиза необхідна для дослідження зрізаної сітки?",
+        opts:["Трасологічна","Балістична","Біологічна","Почеркознавча"], correct:0 },
+      { q:"Які першочергові дії на вікні (місце проникнення)?",
+        opts:["Закрити вікно","Зафіксувати положення, виявити мікрочастинки (нитки/волосся), пилові сліди, сфотографувати","Відкрити повністю для огляду","Витерти раму для пошуку відбитків"], correct:1 }
+    ]},
+  { id:7, name:"Кинута рукавичка", desc:"Тканинна рукавичка (одна) під вікном. Можливо загублена злочинцем. Біологічний матеріал — поту.",
+    type:"Біологічний", pos:[-3.2, 0.04, -0.8], color:0xcc3020,
+    quiz: [
+      { q:"Яку експертизу необхідно призначити для дослідження рукавички?",
+        opts:["Тільки трасологічну","Молекулярно-генетичну (ДНК), біологічну, можливо одорологічну","Тільки балістичну","Почеркознавчу"], correct:1 },
+      { q:"Як правильно вилучити рукавичку?",
+        opts:["Покласти в поліетиленовий пакет, не висушувати","У паперовий пакет (для запобігання гниттю біоматеріалу), не дотикаючись голими руками","Промити для очищення","Згорнути і покласти в кишеню"], correct:1 }
+    ]}
+];
+
+// Active evidence array (filled when scenario starts)
+var EVIDENCE = [];
+
+// === GAME STATE ===
+var gameState = {
+  phase: 'search',  // 'search', 'quiz', 'results'
+  found: {},         // id -> true
+  quizAnswers: {},   // id -> [answer1, answer2]
+  currentQuiz: null, // evidence being quizzed
+  currentQ: 0,       // 0 or 1 (question index)
+  score: 0,
+  totalQ: 14         // 7 evidence * 2 questions
+};
+
+// --- State ---
+let scene, camera, renderer, clock;
+let cameraGroup; // dolly for VR
+let moveF = false, moveB = false, moveL = false, moveR = false;
+let crouching = false;
+let velocity = new THREE.Vector3();
+let euler = new THREE.Euler(0, 0, 0, 'YXZ');
+let isLocked = false;
+let flashlight, flOn = true;
+let raycaster = new THREE.Raycaster();
+// evidenceGroups removed — now using discoveryZones
+var discoveryZones = [];
+let dustParticles;
+let playerHeight = PLAYER_STAND;
+let targetHeight = PLAYER_STAND;
+let uvMode = false, markersOn = true, gridOn = false;
+
+// VR state
+let vrActive = false;
+let prevBtns = [{}, {}];
+let leftHandMesh = null, rightHandMesh = null;
+let vrControllers = [];
+let teleportMarker;
+let vrInfoPanel;
+let vrModeCycle = 0;
+
+// === PHYSICS / GRAB SYSTEM ===
+var grabbables = []; // {mesh, vel, onGround, mass, name}
+var heldObject = null; // currently held object (desktop)
+var vrHeldObject = null; // held in VR
+var prevCtrlPos = [new THREE.Vector3(), new THREE.Vector3()]; // for throw velocity
+var GRAVITY = -9.8;
+var FLOOR_Y = 0;
+var BOUNCE = 0.3;
+var FRICTION = 0.92;
+var bodyParts = []; // references to body part grabbables
+var vrQuizSelectedOpt = 0;
+var quizAnswered = false;
+var staticColliders = []; // {minX,minY,minZ,maxX,maxY,maxZ} — furniture boxes
+var bodyJoints = []; // {parent, child, maxDist}
+
+// --- Scenarios definitions ---
+var SCENARIOS = {
+  murder: {
+    id: 'murder',
+    name: 'Вбивство',
+    icon: '🔪',
+    tag: 'murder',
+    desc: 'Квартира · потерпілий загинув від ударів топором. 7 речових доказів. Класична сцена насильницького злочину.',
+    location: 'Квартира · ніч',
+    difficulty: 'Базовий',
+    available: true
+  },
+  burglary: {
+    id: 'burglary',
+    name: 'Крадіжка',
+    icon: '🔓',
+    tag: 'burglary',
+    desc: 'Квартира · потерпілих не виявлено. Зламані двері, відкритий сейф, відбитки. Виявити сліди проникнення.',
+    location: 'Квартира · день',
+    difficulty: 'Базовий',
+    available: true
+  },
+  robbery: {
+    id: 'robbery',
+    name: 'Розбійний напад',
+    icon: '💰',
+    tag: 'robbery',
+    desc: 'Магазин · напад на касира зі зброєю. Гільзи, кров, розкидані гроші, сліди боротьби.',
+    location: 'Магазин · вечір',
+    difficulty: 'Середній',
+    available: false  // soon
+  },
+  arson: {
+    id: 'arson',
+    name: 'Підпал',
+    icon: '🔥',
+    tag: 'soon',
+    desc: 'Приміщення після пожежі. Залишки запалювальної рідини, обгорілі предмети.',
+    location: 'Гараж',
+    difficulty: 'Середній',
+    available: false
+  }
+};
+
+var currentScenarioId = null;
+var currentScenario = null;
+
+// --- Show scenario menu instead of starting immediately ---
+function buildScenarioMenu() {
+  var grid = document.getElementById('scenario-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  Object.keys(SCENARIOS).forEach(function(key) {
+    var s = SCENARIOS[key];
+    var card = document.createElement('div');
+    card.className = 'scen-card tag-' + s.tag + (s.available ? '' : ' disabled');
+    card.innerHTML =
+      '<span class="scen-tag">' + (s.available ? s.id : 'СКОРО') + '</span>' +
+      '<span class="scen-icon">' + s.icon + '</span>' +
+      '<div class="scen-name">' + s.name + '</div>' +
+      '<div class="scen-desc">' + s.desc + '</div>' +
+      '<div class="scen-meta">' +
+        '<span>📍 ' + s.location + '</span>' +
+        '<span>' + s.difficulty + '</span>' +
+      '</div>';
+    if (s.available) {
+      card.onclick = function() { startScenario(key); };
+    }
+    grid.appendChild(card);
+  });
+}
+
+function startScenario(scenarioId) {
+  initAudio();
+  currentScenarioId = scenarioId;
+  currentScenario = SCENARIOS[scenarioId];
+  // Hide menu
+  var menu = document.getElementById('scenario-menu');
+  if (menu) menu.style.display = 'none';
+  // Update EVIDENCE for chosen scenario
+  if (typeof EVIDENCE_BY_SCENARIO !== 'undefined' && EVIDENCE_BY_SCENARIO[scenarioId]) {
+    // Replace evidence array contents (preserve reference)
+    EVIDENCE.length = 0;
+    EVIDENCE_BY_SCENARIO[scenarioId].forEach(function(e) { EVIDENCE.push(e); });
+  }
+  // Update HUD
+  updateHUDForScenario(currentScenario);
+  // Start
+  try { init(); } catch(e) {
+    console.error("Init error:", e);
+    document.getElementById('load-screen').innerHTML = '<div style="color:#ff4444;font-family:monospace;padding:40px;text-align:center"><h2>Помилка завантаження</h2><pre style="color:#aaa;margin-top:20px;text-align:left;max-width:600px;margin-left:auto;margin-right:auto">' + e.message + '\n' + e.stack + '</pre></div>';
+  }
+}
+
+function updateHUDForScenario(s) {
+  var hudTitle = document.querySelector('#hud-top h1');
+  var hudSub = document.querySelector('#hud-top .sub');
+  if (hudTitle) hudTitle.innerHTML = '&#9888; ' + s.name;
+  if (hudSub) {
+    var locDesc = {
+      murder: 'КП №2026-0317 · кв.12, вул. Центральна, 15 · 07:45',
+      burglary: 'КП №2026-0498 · кв.34, вул. Шевченка, 8 · 14:20',
+      robbery: 'КП №2026-0531 · магазин «АТБ», вул. Соборна, 102 · 19:15'
+    };
+    hudSub.textContent = locDesc[s.id] || '';
+  }
+}
+
+// Show menu on page load
+window.addEventListener('DOMContentLoaded', function() {
+  buildScenarioMenu();
+});
+
+function init() {
+  clock = new THREE.Clock();
+
+  // Scene
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x06060a);
+  scene.fog = new THREE.FogExp2(0x06060a, 0.04);
+
+  // Camera dolly (for VR movement)
+  cameraGroup = new THREE.Group();
+  scene.add(cameraGroup);
+
+  camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.04, 60);
+  camera.position.set(0, PLAYER_STAND, 3.8);
+  cameraGroup.add(camera);
+
+  // Flashlight attached to camera
+  flashlight = new THREE.SpotLight(0xfff8ee, 2, 18, Math.PI / 7, 0.35, 1.2);
+  flashlight.castShadow = true;
+  flashlight.shadow.mapSize.set(512, 512);
+  camera.add(flashlight);
+  camera.add(flashlight.target);
+  flashlight.target.position.set(0, 0, -1);
+
+  // Renderer
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.55;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local-floor');
+  document.body.appendChild(renderer.domElement);
+
+  // === LIGHTS ===
+  scene.add(new THREE.AmbientLight(0x181825, 0.25));
+
+  const bulbLight = new THREE.PointLight(0xffb866, 0.7, 10, 1.5);
+  bulbLight.position.set(0, 2.85, -1);
+  bulbLight.castShadow = true;
+  bulbLight.shadow.mapSize.set(1024, 1024);
+  bulbLight.shadow.radius = 3;
+  scene.add(bulbLight);
+
+  const fillLight = new THREE.PointLight(0x8899bb, 0.12, 12);
+  fillLight.position.set(3, 2.5, 2);
+  scene.add(fillLight);
+
+  const moonLight = new THREE.DirectionalLight(0x4466aa, 0.3);
+  moonLight.position.set(-6, 4, -1);
+  moonLight.castShadow = true;
+  scene.add(moonLight);
+
+  // Bulb mesh
+  const bulbMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.04, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffdd88 })
+  );
+  bulbMesh.position.set(0, 2.86, -1);
+  scene.add(bulbMesh);
+
+  const shadeMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.18, 0.12, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xddcc99, side: THREE.DoubleSide, roughness: 0.9, transparent: true, opacity: 0.85 })
+  );
+  shadeMesh.position.set(0, 2.8, -1);
+  scene.add(shadeMesh);
+
+  // === BUILD SCENE ===
+  buildRoom();
+  // Scenario-specific furniture layout
+  if (currentScenarioId === 'burglary') {
+    buildFurnitureBurglary();
+  } else {
+    buildFurniture();  // default — murder layout
+  }
+  buildStaticColliders();
+  buildEvidence();
+  // Scenario-specific scene elements
+  if (currentScenarioId === 'murder') {
+    buildBodyOutline();  // body + blood + tape outline
+  } else if (currentScenarioId === 'burglary') {
+    buildBurglaryScene();  // safe, crowbar, broken door etc
+  }
+  buildGrabbables();
+  buildDust();
+
+  // === Desktop FPS hands ===
+  leftHandMesh  = buildHandMesh(true);
+  rightHandMesh = buildHandMesh(false);
+  // Руки завжди поверх геометрії сцени — не влипають у стіни
+  [leftHandMesh, rightHandMesh].forEach(function(hm) {
+    hm.traverse(function(child) {
+      if (!child.isMesh || !child.material) return;
+      var mats = Array.isArray(child.material) ? child.material : [child.material];
+      mats.forEach(function(m) { if(m){ m.depthTest = false; m.depthWrite = false; } });
+      child.renderOrder = 997;
+    });
+  });
+  scene.add(leftHandMesh);
+  scene.add(rightHandMesh);
+
+  // Криміналістична лінійка в лівій руці
+  var ruler = buildForensicRuler();
+  // Кут Г-лінійки — біля основи великого пальця лівої руки
+  // Довге плече іде вперед (-Z), коротке — вправо (+X)
+  ruler.position.set(-0.010, 0.016, 0.004);
+  ruler.rotation.x = -0.08;
+  // depthTest:false — лінійка завжди рендериться поверх геометрії сцени,
+  // ніколи не встряє в підлогу/стіни (так само як зброя в FPS-іграх)
+  ruler.traverse(function(child) {
+    if (!child.isMesh) return;
+    if (Array.isArray(child.material)) {
+      child.material.forEach(function(m) { m.depthTest = false; m.depthWrite = false; });
+    } else {
+      child.material.depthTest = false;
+      child.material.depthWrite = false;
+    }
+    child.renderOrder = 998;
+  });
+  leftHandMesh.add(ruler);
+
+  // === VR ===
+  setupVR();
+  buildVRInfoPanel();
+
+  // === VR button visibility ===
+  if (navigator.xr) {
+    navigator.xr.isSessionSupported('immersive-vr').then(function(ok) {
+      document.getElementById('btn-vr').style.display = ok ? 'block' : 'none';
+    }).catch(function() {});
+  }
+
+  // === Events ===
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keyup', onKeyUp);
+  document.addEventListener('click', onClick2D);
+  document.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('resize', onResize);
+
+  renderer.domElement.addEventListener('click', function() {
+    initAudio();
+    if (!isLocked && !vrActive && gameState.phase !== 'quiz' && gameState.phase !== 'results') {
+      renderer.domElement.requestPointerLock();
+    }
+  });
+  document.addEventListener('pointerlockchange', function() {
+    isLocked = (document.pointerLockElement === renderer.domElement);
+  });
+
+  // Hide loading
+  setTimeout(function() {
+    document.getElementById('load-screen').classList.add('done');
+    setTimeout(startMusic, 1400);
+  }, 1800);
+
+  // Start render loop
+  renderer.setAnimationLoop(render);
+}
+
+// === Helper: create box mesh ===
+function makeBox(w, h, d, mat) {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.castShadow = true;
+  return m;
+}
+
+// === Helper: place mesh ===
+function placeMesh(mesh, x, y, z, ry) {
+  mesh.position.set(x, y, z);
+  if (ry !== undefined) mesh.rotation.y = ry;
+  scene.add(mesh);
+  return mesh;
+}
+
+// ======================
+//  PROCEDURAL TEXTURES
+// ======================
+function createCanvasTexture(w, h, drawFn) {
+  var c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  drawFn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+function makeFloorTexture() {
+  return createCanvasTexture(512, 512, function(ctx, w, h) {
+    ctx.fillStyle = '#3d3225';
+    ctx.fillRect(0, 0, w, h);
+    var plankH = h / 12;
+    for (var i = 0; i < 12; i++) {
+      var y = i * plankH;
+      var light = 35 + Math.random() * 20;
+      ctx.fillStyle = 'rgb(' + (light+20) + ',' + (light+10) + ',' + (light-5) + ')';
+      ctx.fillRect(0, y + 1, w, plankH - 2);
+      // Wood grain lines
+      ctx.strokeStyle = 'rgba(0,0,0,' + (0.05 + Math.random() * 0.08) + ')';
+      ctx.lineWidth = 0.5;
+      for (var g = 0; g < 6; g++) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + Math.random() * plankH);
+        ctx.lineTo(w, y + Math.random() * plankH);
+        ctx.stroke();
+      }
+    }
+    // Wear marks
+    for (var s = 0; s < 15; s++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 5 + Math.random() * 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,' + (0.02 + Math.random() * 0.04) + ')';
+      ctx.fill();
+    }
+  });
+}
+
+function makeWallTexture(baseColor) {
+  return createCanvasTexture(512, 512, function(ctx, w, h) {
+    ctx.fillStyle = baseColor;
+    ctx.fillRect(0, 0, w, h);
+    // Plaster noise
+    var imgData = ctx.getImageData(0, 0, w, h);
+    for (var i = 0; i < imgData.data.length; i += 4) {
+      var n = (Math.random() - 0.5) * 16;
+      imgData.data[i]   = Math.min(255, Math.max(0, imgData.data[i] + n));
+      imgData.data[i+1] = Math.min(255, Math.max(0, imgData.data[i+1] + n));
+      imgData.data[i+2] = Math.min(255, Math.max(0, imgData.data[i+2] + n));
+    }
+    ctx.putImageData(imgData, 0, 0);
+    // Cracks
+    ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+    ctx.lineWidth = 0.7;
+    for (var c = 0; c < 2; c++) {
+      ctx.beginPath();
+      var cx = Math.random() * w, cy = Math.random() * h;
+      ctx.moveTo(cx, cy);
+      for (var s = 0; s < 6; s++) {
+        cx += (Math.random() - 0.5) * 50;
+        cy += (Math.random() - 0.5) * 35;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+  });
+}
+
+// ======================
+//  ROOM
+// ======================
+function buildRoom() {
+  // Floor
+  var floorTex = makeFloorTexture();
+  floorTex.repeat.set(3, 3);
+  var floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(ROOM_W, ROOM_D),
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.82 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Ceiling
+  var ceilTex = makeWallTexture('#c8c0b0');
+  var ceil = new THREE.Mesh(
+    new THREE.PlaneGeometry(ROOM_W, ROOM_D),
+    new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 })
+  );
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = ROOM_H;
+  scene.add(ceil);
+
+  // Wall materials
+  var wallTex1 = makeWallTexture('#8a8270');
+  wallTex1.repeat.set(2, 1);
+  var wallMat1 = new THREE.MeshStandardMaterial({ map: wallTex1, roughness: 0.88 });
+
+  var wallTex2 = makeWallTexture('#7d7565');
+  wallTex2.repeat.set(2, 1);
+  var wallMat2 = new THREE.MeshStandardMaterial({ map: wallTex2, roughness: 0.88 });
+
+  var wallTex3 = makeWallTexture('#857d6c');
+  wallTex3.repeat.set(2, 1);
+  var wallMat3 = new THREE.MeshStandardMaterial({ map: wallTex3, roughness: 0.88 });
+
+  // Back wall
+  var backW = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), wallMat1);
+  backW.position.set(0, ROOM_H / 2, -ROOM_D / 2);
+  backW.receiveShadow = true;
+  scene.add(backW);
+
+  // Front wall (with door gap)
+  var fwL = new THREE.Mesh(new THREE.PlaneGeometry(3.5, ROOM_H), wallMat1);
+  fwL.position.set(-3.25, ROOM_H / 2, ROOM_D / 2);
+  fwL.rotation.y = Math.PI;
+  scene.add(fwL);
+
+  var fwR = new THREE.Mesh(new THREE.PlaneGeometry(5.5, ROOM_H), wallMat1);
+  fwR.position.set(2.25, ROOM_H / 2, ROOM_D / 2);
+  fwR.rotation.y = Math.PI;
+  scene.add(fwR);
+
+  var fwTop = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.8), wallMat1);
+  fwTop.position.set(-0.5, 2.6, ROOM_D / 2);
+  fwTop.rotation.y = Math.PI;
+  scene.add(fwTop);
+
+  // Left wall (with window gap)
+  var lwBot = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, 1), wallMat2);
+  lwBot.position.set(-ROOM_W / 2, 0.5, 0);
+  lwBot.rotation.y = Math.PI / 2;
+  scene.add(lwBot);
+
+  var lwTop = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, 0.8), wallMat2);
+  lwTop.position.set(-ROOM_W / 2, 2.6, 0);
+  lwTop.rotation.y = Math.PI / 2;
+  scene.add(lwTop);
+
+  var lwSA = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), wallMat2);
+  lwSA.position.set(-ROOM_W / 2, 1.6, -3.5);
+  lwSA.rotation.y = Math.PI / 2;
+  scene.add(lwSA);
+
+  var lwSB = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), wallMat2);
+  lwSB.position.set(-ROOM_W / 2, 1.6, 3.5);
+  lwSB.rotation.y = Math.PI / 2;
+  scene.add(lwSB);
+
+  // Right wall
+  var rwMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, ROOM_H), wallMat3);
+  rwMesh.position.set(ROOM_W / 2, ROOM_H / 2, 0);
+  rwMesh.rotation.y = -Math.PI / 2;
+  rwMesh.receiveShadow = true;
+  scene.add(rwMesh);
+
+  // Window glass
+  var winGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 1.2),
+    new THREE.MeshStandardMaterial({ color: 0x0a1830, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.4, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 })
+  );
+  winGlass.position.set(-4.93, 1.6, 0);
+  winGlass.rotation.y = Math.PI / 2;
+  scene.add(winGlass);
+
+  // Curtains
+  // Curtains — 3D box panels, no z-fighting with wall
+  var curtMainMat = new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 0.95 });
+  var curtFoldMat = new THREE.MeshStandardMaterial({ color: 0x352014, roughness: 0.97 });
+  function buildCurtainPanel(zPos) {
+    var cg = new THREE.Group();
+    // Main panel — thick box parallel to wall, hanging vertically
+    var panel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.62, 0.88), curtMainMat);
+    panel.castShadow = true; panel.receiveShadow = true;
+    cg.add(panel);
+    // Vertical fold creases
+    [-0.28, -0.09, 0.09, 0.28].forEach(function(dz) {
+      var fold = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.58, 0.022), curtFoldMat);
+      fold.position.set(0.005, 0, dz);
+      cg.add(fold);
+    });
+    // Top header gather
+    var hdr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 0.90), curtMainMat);
+    hdr.position.y = 0.86;
+    cg.add(hdr);
+    // Bottom hem
+    var hem = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.90), curtFoldMat);
+    hem.position.y = -0.83;
+    cg.add(hem);
+    // X=-4.78: 0.22 units away from wall — never clips
+    cg.position.set(-4.78, 1.49, zPos);
+    scene.add(cg);
+  }
+  buildCurtainPanel(-1.65);
+  buildCurtainPanel( 1.65);
+
+  // Curtain rod
+  var rod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.01, 0.01, 4.6, 8),
+    new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.7, roughness: 0.3 })
+  );
+  rod.rotation.x = Math.PI / 2;
+  rod.position.set(-4.78, 2.3, 0);
+  scene.add(rod);
+
+  // Window frame bars
+  var wfMat = new THREE.MeshStandardMaterial({ color: 0xccc4b0, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  var wfData = [
+    [-4.88, 1.0, 0, 0.04, 0.04, 4.1],
+    [-4.88, 1.6, 0, 0.04, 0.04, 4.1],
+    [-4.88, 2.2, 0, 0.04, 0.04, 4.1],
+    [-4.88, 1.6, -2, 0.04, 1.24, 0.04],
+    [-4.88, 1.6, 0, 0.04, 1.24, 0.04],
+    [-4.88, 1.6, 2, 0.04, 1.24, 0.04],
+  ];
+  wfData.forEach(function(d) {
+    var f = new THREE.Mesh(new THREE.BoxGeometry(d[3], d[4], d[5]), wfMat);
+    f.position.set(d[0], d[1], d[2]);
+    scene.add(f);
+  });
+
+  // Door frame (more detailed, with cleaner geometry)
+  var dfMat = new THREE.MeshStandardMaterial({ color: 0x4a3a25, roughness: 0.8 });
+  // Vertical frames (jambs)
+  var dfL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 0.10), dfMat);
+  dfL.position.set(-1.02, 1.1, 4.89); scene.add(dfL);
+  var dfR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 0.10), dfMat);
+  dfR.position.set(0.02, 1.1, 4.89); scene.add(dfR);
+  // Top frame (lintel)
+  var dfT = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.08, 0.10), dfMat);
+  dfT.position.set(-0.5, 2.24, 4.89); scene.add(dfT);
+  // Frame trim/molding (decorative line)
+  var trimMat = new THREE.MeshStandardMaterial({ color: 0x3a2c1d, roughness: 0.7 });
+  var trimL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.18, 0.02), trimMat);
+  trimL.position.set(-0.95, 1.1, 4.96); scene.add(trimL);
+  var trimR = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.18, 0.02), trimMat);
+  trimR.position.set(-0.05, 1.1, 4.96); scene.add(trimR);
+  var trimT = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.018, 0.02), trimMat);
+  trimT.position.set(-0.5, 2.21, 4.96); scene.add(trimT);
+
+  // Door (state depends on scenario)
+  var doorGroup = new THREE.Group();
+  var doorMat = new THREE.MeshStandardMaterial({ color: 0x5e4c35, roughness: 0.75 });
+
+  // Main door slab — pivot at left edge so it rotates from the hinge
+  var doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.93, 2.05, 0.045), doorMat);
+  doorMesh.position.set(0.465, 1.05, 0);
+  doorMesh.castShadow = true;
+  doorMesh.receiveShadow = true;
+  doorGroup.add(doorMesh);
+
+  // Recessed panels (4 panels — classic interior door)
+  var panelMat = new THREE.MeshStandardMaterial({ color: 0x4f3f29, roughness: 0.78 });
+  // Upper panels
+  var pUL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.5, 0.005), panelMat);
+  pUL.position.set(0.28, 1.6, 0.024); doorGroup.add(pUL);
+  var pUR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.5, 0.005), panelMat);
+  pUR.position.set(0.65, 1.6, 0.024); doorGroup.add(pUR);
+  // Lower panels
+  var pLL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.005), panelMat);
+  pLL.position.set(0.28, 0.55, 0.024); doorGroup.add(pLL);
+  var pLR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.005), panelMat);
+  pLR.position.set(0.65, 0.55, 0.024); doorGroup.add(pLR);
+
+  // Mirror panels on the other side
+  var pUL2 = pUL.clone(); pUL2.position.z = -0.024; doorGroup.add(pUL2);
+  var pUR2 = pUR.clone(); pUR2.position.z = -0.024; doorGroup.add(pUR2);
+  var pLL2 = pLL.clone(); pLL2.position.z = -0.024; doorGroup.add(pLL2);
+  var pLR2 = pLR.clone(); pLR2.position.z = -0.024; doorGroup.add(pLR2);
+
+  // Cross-rail (horizontal divider between upper/lower panels)
+  var railMat = new THREE.MeshStandardMaterial({ color: 0x5e4c35, roughness: 0.75 });
+  var rail = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.07, 0.055), railMat);
+  rail.position.set(0.465, 1.0, 0); doorGroup.add(rail);
+
+  // Door handle (lever style, more realistic)
+  var brassMat = new THREE.MeshStandardMaterial({ color: 0xc8a855, metalness: 0.85, roughness: 0.2 });
+  // Handle plate (backplate)
+  var hPlate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.005), brassMat);
+  hPlate.position.set(0.15, 1.05, 0.025); doorGroup.add(hPlate);
+  // Handle lever (horizontal bar)
+  var hLever = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.12, 10), brassMat);
+  hLever.rotation.z = Math.PI / 2;
+  hLever.position.set(0.09, 1.05, 0.04); doorGroup.add(hLever);
+  // Handle pivot (round base)
+  var hPivot = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 12), brassMat);
+  hPivot.rotation.x = Math.PI / 2;
+  hPivot.position.set(0.15, 1.05, 0.034); doorGroup.add(hPivot);
+  // Mirror handle on inside
+  var hPlate2 = hPlate.clone(); hPlate2.position.z = -0.025; doorGroup.add(hPlate2);
+  var hLever2 = hLever.clone(); hLever2.position.z = -0.04; doorGroup.add(hLever2);
+  var hPivot2 = hPivot.clone(); hPivot2.position.z = -0.034; doorGroup.add(hPivot2);
+
+  // Hinges (3 brass hinges)
+  for (var hi = 0; hi < 3; hi++) {
+    var hinge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.08, 0.04), brassMat);
+    hinge.position.set(0.005, 0.3 + hi * 0.7, 0.001);
+    doorGroup.add(hinge);
+  }
+
+  // Peephole (small dark dot near top)
+  var peep = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.6 })
+  );
+  peep.rotation.x = Math.PI / 2;
+  peep.position.set(0.465, 1.7, 0); doorGroup.add(peep);
+
+  // Position door — pivot at left jamb (X=-1)
+  doorGroup.position.set(-1, 0, 4.88);
+
+  // === Door: closed in all scenarios ===
+  doorGroup.rotation.y = 0;
+  scene.add(doorGroup);
+
+  // Baseboards
+  var plMat = new THREE.MeshStandardMaterial({ color: 0x3a2a18, roughness: 0.8 });
+  var plData = [
+    [0, 0.04, -4.98, ROOM_W, 0.08, 0.04],
+    [0, 0.04, 4.98, ROOM_W, 0.08, 0.04],
+    [-4.98, 0.04, 0, 0.04, 0.08, ROOM_D],
+    [4.98, 0.04, 0, 0.04, 0.08, ROOM_D],
+  ];
+  plData.forEach(function(d) {
+    var p = new THREE.Mesh(new THREE.BoxGeometry(d[3], d[4], d[5]), plMat);
+    p.position.set(d[0], d[1], d[2]);
+    scene.add(p);
+  });
+}
+
+// ======================
+//  FURNITURE
+// ======================
+// ===== BURGLARY FURNITURE LAYOUT (office/study room) =====
+function buildFurnitureBurglary() {
+  // Different material palette — lighter, cleaner room
+  var wood = new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.75 });
+  var dkWood = new THREE.MeshStandardMaterial({ color: 0x4a3a25, roughness: 0.78 });
+  var leather = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.6 });
+  var metal = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.3 });
+  var plastic = new THREE.MeshStandardMaterial({ color: 0x222228, roughness: 0.4 });
+
+  // === DESK (writing desk against back wall) ===
+  var deskG = new THREE.Group();
+  var deskTop = makeBox(1.6, 0.04, 0.7, wood);
+  deskTop.position.y = 0.78;
+  deskTop.receiveShadow = true;
+  deskG.add(deskTop);
+  // Side panels (instead of legs, more like a real desk)
+  var deskLeft = makeBox(0.04, 0.78, 0.65, wood);
+  deskLeft.position.set(-0.78, 0.39, 0); deskG.add(deskLeft);
+  var deskRight = makeBox(0.04, 0.78, 0.65, wood);
+  deskRight.position.set(0.78, 0.39, 0); deskG.add(deskRight);
+  // Drawer unit on right (built into desk)
+  var drawerBox = makeBox(0.5, 0.65, 0.6, dkWood);
+  drawerBox.position.set(0.5, 0.325, 0); deskG.add(drawerBox);
+  // 3 drawer fronts (one pulled open — for crime atmosphere)
+  for (var di = 0; di < 3; di++) {
+    var drawerFront = makeBox(0.46, 0.18, 0.02, wood);
+    drawerFront.position.set(0.5 + (di === 1 ? 0.15 : 0), 0.55 - di * 0.21, 0.305 + (di === 1 ? 0.12 : 0));
+    deskG.add(drawerFront);
+    // Handle
+    var handle = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 8), metal);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(0.5 + (di === 1 ? 0.15 : 0), 0.55 - di * 0.21, 0.32 + (di === 1 ? 0.12 : 0));
+    deskG.add(handle);
+  }
+  // Back panel
+  var deskBack = makeBox(1.6, 0.6, 0.02, wood);
+  deskBack.position.set(0, 0.4, -0.32); deskG.add(deskBack);
+  deskG.position.set(-2.5, 0, -4.45);
+  scene.add(deskG);
+
+  // === DESK ITEMS ===
+  // Laptop (closed)
+  var laptopBase = makeBox(0.32, 0.018, 0.22, plastic);
+  laptopBase.position.set(-2.5, 0.81, -4.4);
+  laptopBase.rotation.y = -0.1;
+  scene.add(laptopBase);
+  // Apple-style logo (subtle)
+  var logoMat = new THREE.MeshBasicMaterial({ color: 0x999999 });
+  var logo = new THREE.Mesh(new THREE.CircleGeometry(0.02, 16), logoMat);
+  logo.rotation.x = -Math.PI / 2;
+  logo.position.set(-2.5, 0.819, -4.4);
+  scene.add(logo);
+  // Desk lamp
+  var lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.02, 16), metal);
+  lampBase.position.set(-3.05, 0.81, -4.55); scene.add(lampBase);
+  var lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.4, 8), metal);
+  lampStem.position.set(-3.05, 1.01, -4.55); scene.add(lampStem);
+  var lampHead = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.12, 12, 1, true), metal);
+  lampHead.rotation.x = -0.3; lampHead.rotation.z = 0.2;
+  lampHead.position.set(-2.95, 1.18, -4.5); scene.add(lampHead);
+  // Pen holder
+  var holder = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 12), metal);
+  holder.position.set(-1.95, 0.83, -4.55); scene.add(holder);
+  // Pens sticking out
+  for (var pi = 0; pi < 3; pi++) {
+    var pen = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.13, 6),
+      new THREE.MeshStandardMaterial({ color: [0x224488, 0x884422, 0x222222][pi] }));
+    pen.position.set(-1.95 + (pi - 1) * 0.015, 0.92, -4.55);
+    pen.rotation.x = (pi - 1) * 0.1;
+    scene.add(pen);
+  }
+  // Stack of books on desk
+  var bookColors = [0x6a2a2a, 0x2a4a6a, 0x3a5a3a];
+  for (var bi = 0; bi < 3; bi++) {
+    var bk = makeBox(0.16, 0.025, 0.21,
+      new THREE.MeshStandardMaterial({ color: bookColors[bi], roughness: 0.85 }));
+    bk.position.set(-1.85, 0.795 + bi * 0.026, -4.4);
+    bk.rotation.y = 0.05;
+    scene.add(bk);
+  }
+
+  // === OFFICE CHAIR ===
+  var chairG = new THREE.Group();
+  // 5-leg base
+  var chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8), metal);
+  chairBase.position.y = 0.04; chairG.add(chairBase);
+  // 5 wheels/legs
+  for (var li = 0; li < 5; li++) {
+    var angle = (li / 5) * Math.PI * 2;
+    var legArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 0.04), plastic);
+    legArm.position.set(Math.cos(angle) * 0.125, 0.025, Math.sin(angle) * 0.125);
+    legArm.rotation.y = -angle;
+    chairG.add(legArm);
+    var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.025, 8), plastic);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(Math.cos(angle) * 0.24, 0.025, Math.sin(angle) * 0.24);
+    chairG.add(wheel);
+  }
+  // Gas piston
+  var piston = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 8), metal);
+  piston.position.y = 0.26; chairG.add(piston);
+  // Seat
+  var seatBottom = makeBox(0.46, 0.07, 0.46, leather);
+  seatBottom.position.y = 0.5; chairG.add(seatBottom);
+  // Back
+  var seatBack = makeBox(0.44, 0.55, 0.07, leather);
+  seatBack.position.set(0, 0.78, -0.2); chairG.add(seatBack);
+  seatBack.rotation.x = -0.1;
+  // Armrests
+  var armL = makeBox(0.04, 0.18, 0.3, plastic);
+  armL.position.set(-0.24, 0.65, -0.05); chairG.add(armL);
+  var armR = armL.clone(); armR.position.x = 0.24; chairG.add(armR);
+  // Chair pulled out (left turned a bit)
+  chairG.position.set(-2.3, 0, -3.5);
+  chairG.rotation.y = -0.3;
+  scene.add(chairG);
+
+  // === BOOKSHELF (tall, against right wall) — same as before but cleaner ===
+  var shelfG = new THREE.Group();
+  var sFrame = makeBox(0.4, 2.0, 1.2, dkWood);
+  shelfG.add(sFrame);
+  for (var sh = 0; sh < 4; sh++) {
+    var shelf = makeBox(0.36, 0.02, 1.16, wood);
+    shelf.position.y = -0.9 + sh * 0.55;
+    shelfG.add(shelf);
+    // Books on this shelf
+    var bookCount = 6 + Math.floor(Math.random() * 4);
+    var startX = -0.5;
+    for (var bki = 0; bki < bookCount; bki++) {
+      var bkH = 0.3 + Math.random() * 0.15;
+      var bkW = 0.06 + Math.random() * 0.04;
+      var bkColor = [0x6a3030, 0x305060, 0x405030, 0x604030, 0x303060, 0x6a5030][bki % 6];
+      var book = makeBox(0.32, bkH, bkW, new THREE.MeshStandardMaterial({ color: bkColor, roughness: 0.85 }));
+      book.position.set(0, -0.9 + sh * 0.55 + bkH / 2 + 0.01, startX + bkW / 2);
+      shelfG.add(book);
+      startX += bkW + 0.005;
+      if (startX > 0.5) break;
+    }
+  }
+  shelfG.position.set(4.6, 1.0, -1.5);
+  shelfG.rotation.y = -Math.PI / 2;
+  scene.add(shelfG);
+
+  // === DISPLAY CABINET (with glass doors, for evidence #4) ===
+  var cabG = new THREE.Group();
+  var cabBody = makeBox(0.4, 1.6, 1.1, dkWood);
+  cabG.add(cabBody);
+  // Glass doors (2 panels, one slightly ajar)
+  var glassMat = new THREE.MeshStandardMaterial({
+    color: 0xb0c4d0, transparent: true, opacity: 0.3, metalness: 0.1, roughness: 0.05
+  });
+  // Ліва дверцята — зачинена
+  var glassL = makeBox(0.012, 1.4, 0.5, glassMat);
+  glassL.position.set(0.21, 0.04, -0.27); cabG.add(glassL);
+  // Права дверцята — привід на зовнішньому шарнірі (Z=+0.52), відчинена на 55°
+  var cabDoorPivot = new THREE.Group();
+  cabDoorPivot.position.set(0.21, 0.04, 0.52); // шарнір на зовнішньому краї
+  cabG.add(cabDoorPivot);
+  var glassR = makeBox(0.012, 1.4, 0.5, glassMat);
+  glassR.position.set(0, 0, -0.25); // центр дверцят — 0.25 від шарніра всередину
+  cabDoorPivot.add(glassR);
+  cabDoorPivot.rotation.y = Math.PI * 0.31; // ~55°, внутрішній край виходить назовні
+  // Ручки
+  var brassMat2 = new THREE.MeshStandardMaterial({ color: 0xc8a855, metalness: 0.9, roughness: 0.2 });
+  var ghL = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 8), brassMat2);
+  ghL.rotation.z = Math.PI / 2;
+  ghL.position.set(0.22, 0.04, -0.05); cabG.add(ghL);
+  var ghR = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 8), brassMat2);
+  ghR.rotation.z = Math.PI / 2;
+  ghR.position.set(0, 0, -0.47); cabDoorPivot.add(ghR);
+  // Shelves inside with items
+  for (var ci = 0; ci < 4; ci++) {
+    var innerShelf = makeBox(0.34, 0.012, 1.0, dkWood);
+    innerShelf.position.y = -0.65 + ci * 0.42;
+    cabG.add(innerShelf);
+    // Some decorative items on shelves
+    if (ci === 1) {
+      var vase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.18, 12),
+        new THREE.MeshStandardMaterial({ color: 0x445566, roughness: 0.4 }));
+      vase.position.set(0, -0.65 + ci * 0.42 + 0.09, -0.3); cabG.add(vase);
+      var trophy = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 8),
+        new THREE.MeshStandardMaterial({ color: 0xc8a855, metalness: 0.8, roughness: 0.3 }));
+      trophy.position.set(0, -0.65 + ci * 0.42 + 0.08, 0.2); cabG.add(trophy);
+    } else if (ci === 2) {
+      var photo = makeBox(0.12, 0.16, 0.005,
+        new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.7 }));
+      photo.position.set(0, -0.65 + ci * 0.42 + 0.08, -0.3); cabG.add(photo);
+    }
+  }
+  cabG.position.set(-4.6, 0.8, 0.5);
+  cabG.rotation.y = Math.PI / 2;
+  scene.add(cabG);
+
+  // === NIGHTSTAND (where the safe sits) ===
+  var nsG = new THREE.Group();
+  var nsBody = makeBox(0.6, 0.7, 0.5, dkWood);
+  nsBody.position.y = 0.35; nsG.add(nsBody);
+  // Open drawer (already added in buildBurglaryScene)
+  // Drawer slots
+  var nsSlot1 = makeBox(0.56, 0.18, 0.005, wood);
+  nsSlot1.position.set(0, 0.5, 0.252); nsG.add(nsSlot1);
+  // Handle
+  var nsHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 8), metal);
+  nsHandle.rotation.z = Math.PI / 2;
+  nsHandle.position.set(0, 0.5, 0.258); nsG.add(nsHandle);
+  nsG.position.set(-4.0, 0, -3.8);
+  scene.add(nsG);
+
+  // === ARMCHAIR (instead of sofa — single armchair) ===
+  var armG = new THREE.Group();
+  var armSeat = makeBox(0.8, 0.2, 0.8, leather);
+  armSeat.position.y = 0.32; armG.add(armSeat);
+  var armBackrest = makeBox(0.8, 0.55, 0.12, leather);
+  armBackrest.position.set(0, 0.6, -0.34); armG.add(armBackrest);
+  armBackrest.rotation.x = -0.08;
+  var armL2 = makeBox(0.1, 0.3, 0.8, leather);
+  armL2.position.set(-0.45, 0.45, 0); armG.add(armL2);
+  var armR2 = makeBox(0.1, 0.3, 0.8, leather);
+  armR2.position.set(0.45, 0.45, 0); armG.add(armR2);
+  // Wooden legs
+  [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]].forEach(function(lp) {
+    var lg = makeBox(0.04, 0.18, 0.04, dkWood);
+    lg.position.set(lp[0], 0.09, lp[1]);
+    armG.add(lg);
+  });
+  armG.position.set(3.8, 0, -1);
+  armG.rotation.y = -Math.PI / 2 + 0.3;
+  scene.add(armG);
+
+  // === COFFEE TABLE (small, in front of armchair) ===
+  var ctG = new THREE.Group();
+  var ctTop = makeBox(0.7, 0.03, 0.5, wood);
+  ctTop.position.y = 0.42; ctG.add(ctTop);
+  [[-0.32, -0.22], [0.32, -0.22], [-0.32, 0.22], [0.32, 0.22]].forEach(function(lp) {
+    var ctLeg = makeBox(0.025, 0.42, 0.025, wood);
+    ctLeg.position.set(lp[0], 0.21, lp[1]); ctG.add(ctLeg);
+  });
+  ctG.position.set(2.8, 0, -1);
+  ctG.rotation.y = -Math.PI / 2 + 0.3;
+  scene.add(ctG);
+  // Magazine on coffee table
+  var mag = makeBox(0.2, 0.005, 0.28, new THREE.MeshStandardMaterial({ color: 0xddc080, roughness: 0.7 }));
+  mag.position.set(2.85, 0.443, -1.1);
+  mag.rotation.y = 0.4;
+  scene.add(mag);
+
+  // === RUG (lighter, classic) ===
+  var rug = makeBox(3.5, 0.005, 2.5, new THREE.MeshStandardMaterial({ color: 0x6a5040, roughness: 0.95 }));
+  rug.position.set(0, 0.003, -1);
+  scene.add(rug);
+  // Rug pattern border
+  var rugBorder = makeBox(3.6, 0.006, 2.6, new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 }));
+  rugBorder.position.set(0, 0.002, -1);
+  scene.add(rugBorder);
+
+  // === WALL ART (frame on back wall) ===
+  var frame = makeBox(0.7, 0.5, 0.03, dkWood);
+  frame.position.set(2.5, 1.7, -4.92);
+  scene.add(frame);
+  var canvas = makeBox(0.62, 0.42, 0.005, new THREE.MeshStandardMaterial({ color: 0x8a8a9a, roughness: 0.8 }));
+  canvas.position.set(2.5, 1.7, -4.9);
+  scene.add(canvas);
+
+  // === FILING CABINET (metal, on right side) ===
+  var fcG = new THREE.Group();
+  var fcBody = makeBox(0.4, 1.3, 0.5, new THREE.MeshStandardMaterial({ color: 0xa0a0a8, metalness: 0.3, roughness: 0.5 }));
+  fcBody.position.y = 0.65; fcG.add(fcBody);
+  // 4 drawer fronts
+  for (var fdi = 0; fdi < 4; fdi++) {
+    var fdr = makeBox(0.38, 0.3, 0.01,
+      new THREE.MeshStandardMaterial({ color: 0x90909a, metalness: 0.4, roughness: 0.45 }));
+    fdr.position.set(0, 0.18 + fdi * 0.32, 0.255); fcG.add(fdr);
+    // Pull handle (recessed)
+    var fhandle = makeBox(0.08, 0.025, 0.015, metal);
+    fhandle.position.set(0, 0.18 + fdi * 0.32 + 0.1, 0.26); fcG.add(fhandle);
+  }
+  fcG.position.set(4.6, 0, -3.5);
+  fcG.rotation.y = -Math.PI / 2;
+  scene.add(fcG);
+
+  // === HOUSEPLANT (corner decoration) ===
+  var potG = new THREE.Group();
+  var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.22, 12),
+    new THREE.MeshStandardMaterial({ color: 0x6a3a20, roughness: 0.85 }));
+  pot.position.y = 0.11; potG.add(pot);
+  // Leaves (cluster of small green planes)
+  var leafMat = new THREE.MeshStandardMaterial({ color: 0x2a5530, roughness: 0.7 });
+  for (var lf = 0; lf < 14; lf++) {
+    var leaf = makeBox(0.04, 0.18 + Math.random() * 0.1, 0.012, leafMat);
+    leaf.position.set(
+      (Math.random() - 0.5) * 0.15,
+      0.25 + Math.random() * 0.2,
+      (Math.random() - 0.5) * 0.15
+    );
+    leaf.rotation.x = (Math.random() - 0.5) * 0.6;
+    leaf.rotation.z = (Math.random() - 0.5) * 0.5;
+    leaf.rotation.y = Math.random() * Math.PI;
+    potG.add(leaf);
+  }
+  potG.position.set(4.5, 0, 4);
+  scene.add(potG);
+}
+
+function buildFurniture() {
+  var wood = new THREE.MeshStandardMaterial({ color: 0x6b5940, roughness: 0.78 });
+  var dkWood = new THREE.MeshStandardMaterial({ color: 0x3d2e1c, roughness: 0.75 });
+  var fabric = new THREE.MeshStandardMaterial({ color: 0x3e4e32, roughness: 0.94 });
+  var metal = new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.8, roughness: 0.3 });
+
+  // === TABLE ===
+  var tableGroup = new THREE.Group();
+  var tableTop = makeBox(1.4, 0.045, 0.75, wood);
+  tableTop.position.y = 0.75;
+  tableTop.receiveShadow = true;
+  tableGroup.add(tableTop);
+  var legPositions = [[-0.62, -0.32], [0.62, -0.32], [-0.62, 0.32], [0.62, 0.32]];
+  legPositions.forEach(function(lp) {
+    var leg = makeBox(0.045, 0.75, 0.045, wood);
+    leg.position.set(lp[0], 0.375, lp[1]);
+    tableGroup.add(leg);
+  });
+  var brace = makeBox(1.15, 0.03, 0.03, wood);
+  brace.position.set(0, 0.15, 0);
+  tableGroup.add(brace);
+  tableGroup.position.set(0, 0, -3.5);
+  scene.add(tableGroup);
+
+  // Ashtray
+  var ashtray = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.075, 0.025, 16),
+    new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.5, metalness: 0.2 })
+  );
+  ashtray.position.set(0.4, 0.78, -3.35);
+  scene.add(ashtray);
+
+  // Papers on table
+  var paperMat = new THREE.MeshStandardMaterial({ color: 0xe5dcc8, roughness: 0.95 });
+  var papers = [[-0.25, 0.776, -3.48, 0.12], [-0.15, 0.778, -3.55, -0.18], [0.05, 0.777, -3.42, 0.06]];
+  papers.forEach(function(p) {
+    var paper = makeBox(0.21, 0.001, 0.29, paperMat);
+    paper.position.set(p[0], p[1], p[2]);
+    paper.rotation.y = p[3];
+    scene.add(paper);
+  });
+
+  // Pen
+  var pen = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a5a })
+  );
+  pen.rotation.z = Math.PI / 2 + 0.1;
+  pen.position.set(0.15, 0.777, -3.42);
+  scene.add(pen);
+
+  // === AXE (знаряддя злочину — на підлозі біля тіла) ===
+  var axeGroup = new THREE.Group();
+
+  // Handle (дерев'яний держак)
+  var axeHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.015, 0.7, 8),
+    new THREE.MeshStandardMaterial({ color: 0x6a4a28, roughness: 0.85 })
+  );
+  axeHandle.castShadow = true;
+  axeGroup.add(axeHandle);
+
+  // Handle grip wrap (нижня обмотка)
+  var grip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.021, 0.021, 0.15, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2a1a08, roughness: 0.9 })
+  );
+  grip.position.y = -0.25;
+  axeGroup.add(grip);
+
+  // Axe head (лезо — клиноподібна форма)
+  var axeHeadShape = new THREE.Shape();
+  axeHeadShape.moveTo(0, -0.06);
+  axeHeadShape.lineTo(0.12, -0.08);
+  axeHeadShape.lineTo(0.14, 0);
+  axeHeadShape.lineTo(0.12, 0.08);
+  axeHeadShape.lineTo(0, 0.06);
+  axeHeadShape.lineTo(-0.02, 0);
+  axeHeadShape.lineTo(0, -0.06);
+  var axeHeadGeo = new THREE.ExtrudeGeometry(axeHeadShape, {
+    depth: 0.025, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2
+  });
+  var axeHeadMesh = new THREE.Mesh(
+    axeHeadGeo,
+    new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.85, roughness: 0.2 })
+  );
+  axeHeadMesh.position.set(0.02, 0.3, -0.012);
+  axeHeadMesh.castShadow = true;
+  axeGroup.add(axeHeadMesh);
+
+  // Blood on axe head
+  var axeBlood1 = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.1, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0x440000, transparent: true, opacity: 0.65 })
+  );
+  axeBlood1.position.set(0.08, 0.3, 0.015);
+  axeGroup.add(axeBlood1);
+
+  // Blood drips on handle
+  for (var abi = 0; abi < 5; abi++) {
+    var axeDrip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.004 + Math.random() * 0.005, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0x3a0000, transparent: true, opacity: 0.5 + Math.random() * 0.3 })
+    );
+    axeDrip.position.set(
+      Math.random() * 0.01 - 0.005,
+      0.1 + abi * 0.04,
+      0.02
+    );
+    axeGroup.add(axeDrip);
+  }
+
+  // Position: axe lying on floor near body
+  axeGroup.rotation.z = Math.PI / 2 + 0.15; // lying flat
+  axeGroup.rotation.y = 0.6;
+  axeGroup.position.set(0.8, 0.04, -2.5);
+  axeGroup.name = 'grabbable_axe';
+  scene.add(axeGroup);
+
+  // === STANDING CHAIR (grabbable) ===
+  var ch2 = buildChair(wood);
+  ch2.position.set(-0.9, 0, -3.1);
+  ch2.rotation.y = 0.25;
+  scene.add(ch2);
+  registerGrabbable(ch2, 8, 'Стілець', 0.25);
+
+  // === SOFA ===
+  var sofaG = new THREE.Group();
+  var sBase = makeBox(2, 0.3, 0.8, fabric); sBase.position.set(0, 0.22, 0); sofaG.add(sBase);
+  var sBack = makeBox(2, 0.55, 0.12, fabric); sBack.position.set(0, 0.65, -0.37); sofaG.add(sBack);
+  var sArmL = makeBox(0.12, 0.28, 0.8, fabric); sArmL.position.set(-1, 0.52, 0); sofaG.add(sArmL);
+  var sArmR = makeBox(0.12, 0.28, 0.8, fabric); sArmR.position.set(1, 0.52, 0); sofaG.add(sArmR);
+  // Sofa legs
+  [[-0.85, -0.3], [0.85, -0.3], [-0.85, 0.3], [0.85, 0.3]].forEach(function(p) {
+    var sl = makeBox(0.04, 0.07, 0.04, dkWood); sl.position.set(p[0], 0.035, p[1]); sofaG.add(sl);
+  });
+  // Cushions
+  var cushMat = new THREE.MeshStandardMaterial({ color: 0x4a5a38, roughness: 0.96 });
+  [-0.47, 0.47].forEach(function(x) {
+    var cu = makeBox(0.82, 0.12, 0.55, cushMat); cu.position.set(x, 0.43, 0.05); sofaG.add(cu);
+  });
+  // Pillow
+  var pillow = makeBox(0.3, 0.25, 0.08, new THREE.MeshStandardMaterial({ color: 0x6a4a3a, roughness: 0.95 }));
+  pillow.position.set(-0.6, 0.55, -0.15);
+  pillow.rotation.z = 0.3;
+  sofaG.add(pillow);
+  sofaG.position.set(3.8, 0, -1.5);
+  sofaG.rotation.y = -Math.PI / 2;
+  scene.add(sofaG);
+
+  // === BOOKSHELF ===
+  var shG = new THREE.Group();
+  var shBack = makeBox(1.2, 1.8, 0.02, dkWood); shBack.position.set(0, 0.9, 0); shG.add(shBack);
+  var shSideL = makeBox(0.02, 1.8, 0.28, dkWood); shSideL.position.set(-0.59, 0.9, 0.14); shG.add(shSideL);
+  var shSideR = makeBox(0.02, 1.8, 0.28, dkWood); shSideR.position.set(0.59, 0.9, 0.14); shG.add(shSideR);
+  for (var sy = 0; sy <= 1.8; sy += 0.45) {
+    var shelf = makeBox(1.16, 0.02, 0.28, dkWood); shelf.position.set(0, sy, 0.14); shG.add(shelf);
+  }
+  // Books
+  var bookColors = [0x8b1a1a, 0x1a3a6a, 0x1a4a1a, 0x6a4a0a, 0x4a1a5a, 0x0a3050, 0x7a2a0a];
+  for (var si = 0; si < 4; si++) {
+    var bsy = si * 0.45 + 0.03;
+    var bx = -0.52;
+    while (bx < 0.5) {
+      var bw = 0.025 + Math.random() * 0.035;
+      var bh = 0.25 + Math.random() * 0.17;
+      var book = makeBox(bw, bh, 0.18, new THREE.MeshStandardMaterial({ color: bookColors[Math.floor(Math.random() * bookColors.length)], roughness: 0.85 }));
+      book.position.set(bx, bsy + bh / 2, 0.14);
+      if (Math.random() > 0.88) book.rotation.z = Math.random() * 0.25;
+      shG.add(book);
+      bx += bw + 0.003;
+    }
+  }
+  shG.position.set(-4.25, 0, 2.5);
+  shG.rotation.y = Math.PI / 2;
+  scene.add(shG);
+
+  // === RUG ===
+  var rugTexture = createCanvasTexture(256, 256, function(ctx, w, h) {
+    ctx.fillStyle = '#5a2828'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#7a3535'; ctx.lineWidth = 2;
+    for (var i = 10; i < w; i += 12) for (var j = 10; j < h; j += 12) ctx.strokeRect(i, j, 8, 8);
+    ctx.strokeStyle = '#8a4a2a'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
+  });
+  var rug = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.2), new THREE.MeshStandardMaterial({ map: rugTexture, roughness: 0.95 }));
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(0, 0.004, -1.5);
+  scene.add(rug);
+
+  // === NIGHTSTAND + LAMP ===
+  var nsG = new THREE.Group();
+  var nsBody = makeBox(0.5, 0.55, 0.4, dkWood); nsBody.position.set(0, 0.275, 0); nsG.add(nsBody);
+  var drawerHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 8), metal);
+  drawerHandle.rotation.z = Math.PI / 2;
+  drawerHandle.position.set(0, 0.27, 0.41);
+  nsG.add(drawerHandle);
+  // Lamp
+  var lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 16), metal);
+  lampBase.position.y = 0.56; nsG.add(lampBase);
+  var lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.25, 8), metal);
+  lampPole.position.y = 0.69; nsG.add(lampPole);
+  var lampShade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.13, 0.16, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xccbb88, side: THREE.DoubleSide, roughness: 0.92, transparent: true, opacity: 0.85 })
+  );
+  lampShade.position.y = 0.88; nsG.add(lampShade);
+  nsG.position.set(-4, 0, -3.8);
+  scene.add(nsG);
+
+  // === WALL CLOCK (stopped at 23:25) ===
+  var clG = new THREE.Group();
+  clG.add(new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), new THREE.MeshStandardMaterial({ color: 0xeee8d8 })));
+  clG.add(new THREE.Mesh(new THREE.RingGeometry(0.14, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0x3a2a15 })));
+  for (var ci = 0; ci < 12; ci++) {
+    var ca = ci / 12 * Math.PI * 2;
+    var mark = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.02, 0.002), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+    mark.position.set(Math.sin(ca) * 0.12, Math.cos(ca) * 0.12, 0.001);
+    mark.rotation.z = -ca;
+    clG.add(mark);
+  }
+  // Hour hand
+  var hHand = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.08, 0.002), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+  hHand.position.y = 0.04;
+  var hPivot = new THREE.Group(); hPivot.add(hHand);
+  hPivot.rotation.z = -((23 + 25 / 60) / 12) * Math.PI * 2;
+  clG.add(hPivot);
+  // Minute hand
+  var mHand = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.11, 0.002), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+  mHand.position.y = 0.055;
+  var mPivot = new THREE.Group(); mPivot.add(mHand);
+  mPivot.rotation.z = -(25 / 60) * Math.PI * 2;
+  clG.add(mPivot);
+  clG.position.set(0, 2.2, -4.98);
+  scene.add(clG);
+
+  // === BLOOD SPATTERS ON WALL ===
+  for (var bi = 0; bi < 25; bi++) {
+    var bSize = 0.01 + Math.random() * 0.07;
+    var spatter = new THREE.Mesh(
+      new THREE.CircleGeometry(bSize, 8),
+      new THREE.MeshBasicMaterial({ color: 0x440000, transparent: true, opacity: 0.5 + Math.random() * 0.4 })
+    );
+    spatter.scale.y = 1 + Math.random() * 2;
+    spatter.position.set(-2.5 + Math.random() * 2, 0.2 + Math.random() * 1.4, -4.985);
+    spatter.rotation.z = Math.random() * 0.5 - 0.25;
+    scene.add(spatter);
+  }
+
+  // === BLOOD POOL — removed, now part of body mannequin ===
+
+  // === BROKEN POTTERY ===
+  var shardMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.7 });
+  for (var shi = 0; shi < 10; shi++) {
+    var shard = makeBox(0.015 + Math.random() * 0.03, 0.003, 0.01 + Math.random() * 0.025, shardMat);
+    shard.position.set(-0.9 + Math.random() * 0.4, 0.003, -2.8 + Math.random() * 0.4);
+    shard.rotation.y = Math.random() * Math.PI;
+    scene.add(shard);
+  }
+
+  // === PICTURE FRAME (crooked) ===
+  var frG = new THREE.Group();
+  frG.add(makeBox(0.5, 0.4, 0.02, new THREE.MeshStandardMaterial({ color: 0x4a3a25, roughness: 0.8 })));
+  var fInner = makeBox(0.4, 0.3, 0.025, new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.9 }));
+  fInner.position.z = 0.001;
+  frG.add(fInner);
+  frG.position.set(2, 1.8, -4.97);
+  frG.rotation.z = 0.12;
+  scene.add(frG);
+
+  // === SHOES near door ===
+  var shoeMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+  var shoe1 = makeBox(0.1, 0.06, 0.28, shoeMat);
+  shoe1.position.set(1.2, 0.03, 4.2);
+  shoe1.rotation.y = 0.3;
+  scene.add(shoe1);
+  var shoe2 = makeBox(0.1, 0.06, 0.28, shoeMat);
+  shoe2.position.set(1.45, 0.03, 4.3);
+  shoe2.rotation.y = 0.6;
+  scene.add(shoe2);
+}
+
+// ======================
+//  STATIC COLLIDERS — invisible boxes for furniture
+// ======================
+function addCollider(cx, cy, cz, hw, hh, hd) {
+  // cx,cy,cz = center; hw,hh,hd = half-widths
+  staticColliders.push({
+    minX: cx - hw, maxX: cx + hw,
+    minY: cy - hh, maxY: cy + hh,
+    minZ: cz - hd, maxZ: cz + hd
+  });
+}
+
+function buildStaticColliders() {
+  // --- Спільні для всіх сценаріїв ---
+  addCollider(-1,    1.1, 4.89, 0.05, 1.15, 0.06);  // одвірок лівий
+  addCollider( 0,    1.1, 4.89, 0.05, 1.15, 0.06);  // одвірок правий
+  addCollider(-4.90, 1.6, 0,    0.06, 0.62, 2.08);  // скло вікна
+  addCollider( 0,    2.8, -1,   0.10, 0.15, 0.10);  // стельовий світильник
+
+  if (currentScenarioId === 'burglary') {
+    // Стіл-письмовий (pos -2.5, 0, -4.45)
+    addCollider(-2.5,  0.40, -4.45, 0.82, 0.40, 0.36);
+    // Офісне крісло (pos -2.3, 0, -3.5)
+    addCollider(-2.3,  0.30, -3.5,  0.40, 0.32, 0.40);
+    // Крісло (armchair pos 3.8, 0, -1)
+    addCollider( 3.8,  0.30, -1.0,  0.45, 0.35, 0.45);
+    // Журнальний столик (pos 2.8, 0, -1)
+    addCollider( 2.8,  0.22, -1.0,  0.38, 0.22, 0.28);
+    // Книжкова шафа (pos 4.6, 1.0, -1.5, rot -PI/2)
+    addCollider( 4.55, 0.85, -1.5,  0.20, 0.90, 0.65);
+    // Вітрина/шафа (pos -4.6, 0.8, 0.5, rot PI/2)
+    addCollider(-4.55, 0.80,  0.5,  0.22, 0.85, 0.60);
+    // Тумбочка + сейф (pos -4.0, 0, -3.8)
+    addCollider(-4.0,  0.40, -3.8,  0.32, 0.40, 0.27);
+    // Металева картотека (pos 4.6, 0, -3.5, rot -PI/2)
+    addCollider( 4.55, 0.65, -3.5,  0.26, 0.65, 0.28);
+    // TV правої стіни
+    addCollider( 4.96, 1.5,  -3.0,  0.06, 0.28, 0.42);
+  } else {
+    // Сценарій "вбивство"
+    addCollider( 0,    0.38, -3.5,  0.72, 0.38, 0.40);  // стіл
+    addCollider( 3.8,  0.40, -1.5,  0.50, 0.45, 1.10);  // диван
+    addCollider(-4.25, 0.90,  2.5,  0.20, 0.90, 0.65);  // книжкова шафа
+    addCollider(-4.0,  0.28, -3.8,  0.28, 0.28, 0.22);  // тумбочка
+    addCollider(-4.0,  0.75, -3.8,  0.08, 0.20, 0.08);  // лампа
+    addCollider(-0.9,  0.40, -3.1,  0.24, 0.45, 0.24);  // стілець
+    addCollider( 4.96, 1.5,  -3.0,  0.06, 0.28, 0.42);  // TV
+  }
+}
+
+// Зіткнення гравця з меблями (XZ-площина)
+function resolvePlayerCollision(px, pz) {
+  var pr = 0.28;
+  for (var i = 0; i < staticColliders.length; i++) {
+    var b = staticColliders[i];
+    if (b.maxY < 0.08) continue; // горизонтальні поверхні — пропустити
+    var cx = Math.max(b.minX, Math.min(px, b.maxX));
+    var cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
+    var dx = px - cx, dz = pz - cz;
+    var d2 = dx * dx + dz * dz;
+    if (d2 < pr * pr) {
+      if (d2 < 0.0001) {
+        var d1 = px - b.minX, d2x = b.maxX - px, d3 = pz - b.minZ, d4 = b.maxZ - pz;
+        var m = Math.min(d1, d2x, d3, d4);
+        if (m === d1) px = b.minX - pr;
+        else if (m === d2x) px = b.maxX + pr;
+        else if (m === d3) pz = b.minZ - pr;
+        else pz = b.maxZ + pr;
+      } else {
+        var dist = Math.sqrt(d2);
+        var push = pr - dist;
+        px += (dx / dist) * push;
+        pz += (dz / dist) * push;
+      }
+    }
+  }
+  return { x: px, z: pz };
+}
+
+function buildChair(mat) {
+  var g = new THREE.Group();
+  var seat = makeBox(0.42, 0.035, 0.42, mat); seat.position.y = 0.45; g.add(seat);
+  var back = makeBox(0.42, 0.45, 0.03, mat); back.position.set(0, 0.71, -0.2); g.add(back);
+  [-0.14, 0, 0.14].forEach(function(x) {
+    var sp = makeBox(0.02, 0.35, 0.02, mat); sp.position.set(x, 0.66, -0.19); g.add(sp);
+  });
+  [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(function(p) {
+    var leg = makeBox(0.035, 0.45, 0.035, mat); leg.position.set(p[0], 0.225, p[1]); g.add(leg);
+  });
+  return g;
+}
+
+// ======================
+//  BODY — JOINT-CONNECTED PARTS (ragdoll-like)
+// ======================
+
+// ===== BURGLARY SCENE OBJECTS =====
+function buildBurglaryScene() {
+  // === SAFE (open, drilled lock) — on the nightstand area, left back corner ===
+  var safeG = new THREE.Group();
+  var safeMat = new THREE.MeshStandardMaterial({ color: 0x2a2a32, roughness: 0.7, metalness: 0.5 });
+  var safeBody = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.4, 0.4), safeMat);
+  safeBody.castShadow = true; safeBody.receiveShadow = true;
+  safeG.add(safeBody);
+  // Двері сейфа з правильним шарніром (pivot на лівому краї)
+  var doorMat = new THREE.MeshStandardMaterial({ color: 0x35353d, roughness: 0.6, metalness: 0.55 });
+  // Pivot = лівий-передній кут корпусу: X=-0.2, Z=0.2
+  var sdPivot = new THREE.Group();
+  sdPivot.position.set(-0.2, 0, 0.2);
+  safeG.add(sdPivot);
+  // Дверне полотно: ширина 0.4, центр зміщений на +0.2 від шарніра
+  var safeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.025), doorMat);
+  safeDoor.position.set(0.2, 0, 0.0125); // правий край дверей — вільний
+  safeDoor.castShadow = true;
+  sdPivot.add(safeDoor);
+  // Слід свердління замка
+  var drillMark = new THREE.Mesh(
+    new THREE.CircleGeometry(0.025, 16),
+    new THREE.MeshBasicMaterial({ color: 0x080808 })
+  );
+  drillMark.position.set(-0.07, -0.05, 0.0135);
+  safeDoor.add(drillMark);
+  // Ручка дверей
+  var safeHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8),
+    new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.9, roughness: 0.3 })
+  );
+  safeHandle.rotation.z = Math.PI / 2;
+  safeHandle.position.set(0.10, 0, 0.015);
+  safeDoor.add(safeHandle);
+  // Відкрити двері на 85° — назовні, без перетину з корпусом
+  sdPivot.rotation.y = Math.PI * 0.47;
+  // Внутрішня порожнина
+  var safeInside = new THREE.Mesh(
+    new THREE.BoxGeometry(0.40, 0.35, 0.36),
+    new THREE.MeshStandardMaterial({ color: 0x101015, roughness: 0.95 })
+  );
+  safeInside.position.z = 0.015;
+  safeG.add(safeInside);
+  // Position safe on nightstand area
+  safeG.position.set(-4.0, 0.78, -3.8);
+  scene.add(safeG);
+
+  // === CROWBAR (фомка) on the floor near door ===
+  var crowG = new THREE.Group();
+  var crowMat = new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.5, metalness: 0.7 });
+  // Main rod
+  var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 12), crowMat);
+  rod.castShadow = true;
+  crowG.add(rod);
+  // Curved hook end (small angled piece)
+  var hook = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.02), crowMat);
+  hook.position.set(0, 0.27, 0.02);
+  hook.rotation.x = -0.4;
+  crowG.add(hook);
+  // Cleft tip (forked end)
+  var fork = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.015), crowMat);
+  fork.position.set(0, -0.25, -0.005);
+  fork.rotation.x = 0.3;
+  crowG.add(fork);
+  // Paint scraping (yellow streak)
+  var paintMat = new THREE.MeshBasicMaterial({ color: 0xddaa20, transparent: true, opacity: 0.7 });
+  var paint = new THREE.Mesh(new THREE.PlaneGeometry(0.025, 0.05), paintMat);
+  paint.position.set(0, 0.25, 0.025);
+  crowG.add(paint);
+  // Lying flat on floor near door
+  crowG.position.set(-2.0, 0.04, 3.8);
+  crowG.rotation.z = Math.PI / 2;
+  crowG.rotation.y = 0.5;
+  scene.add(crowG);
+
+  // === BROKEN DOOR LOCK AREA (scratches near door frame) ===
+  // Markers will appear via buildEvidence — but add visual damage:
+  // Splinters near the door (small wood chips on floor)
+  var chipMat = new THREE.MeshStandardMaterial({ color: 0x3d2e1c, roughness: 0.9 });
+  for (var ci = 0; ci < 6; ci++) {
+    var chip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.015 + Math.random() * 0.03, 0.005, 0.008 + Math.random() * 0.02),
+      chipMat
+    );
+    chip.position.set(
+      -0.3 + Math.random() * 0.6,
+      0.005,
+      4.6 + Math.random() * 0.3
+    );
+    chip.rotation.y = Math.random() * Math.PI * 2;
+    chip.castShadow = true;
+    scene.add(chip);
+  }
+  // Damaged lock area on door frame (dark scuff)
+  var scuffMat = new THREE.MeshBasicMaterial({ color: 0x1a1208, transparent: true, opacity: 0.7 });
+  var scuff = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.25), scuffMat);
+  scuff.position.set(0.45, 1.0, 4.97);
+  scuff.rotation.y = Math.PI;
+  scene.add(scuff);
+
+  // === FOOT TRACK from window to safe (dirty footprints) ===
+  var footMat = new THREE.MeshBasicMaterial({ color: 0x2a1f10, transparent: true, opacity: 0.55 });
+  // Track from window (X=-4.8, Z=0) toward safe (X=-4, Z=-3.8)
+  for (var fi = 0; fi < 5; fi++) {
+    var t = fi / 4;
+    // Left foot
+    var fL = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.28), footMat);
+    fL.rotation.x = -Math.PI / 2;
+    fL.position.set(
+      -4.7 + t * 0.7,
+      0.008,
+      -0.2 + t * (-3.5)
+    );
+    fL.rotation.z = Math.atan2(-3.5, 0.7) + 0.1;
+    scene.add(fL);
+    // Right foot (offset)
+    if (fi < 4) {
+      var fR = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.28), footMat);
+      fR.rotation.x = -Math.PI / 2;
+      fR.position.set(
+        -4.5 + t * 0.7 + 0.18,
+        0.008,
+        -0.55 + t * (-3.5)
+      );
+      fR.rotation.z = Math.atan2(-3.5, 0.7) - 0.1;
+      scene.add(fR);
+    }
+  }
+  // One clearer footprint near window
+  var clearFoot = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.15, 0.32),
+    new THREE.MeshBasicMaterial({ color: 0x1a1208, transparent: true, opacity: 0.85 })
+  );
+  clearFoot.rotation.x = -Math.PI / 2;
+  clearFoot.position.set(-3.5, 0.008, -1.5);
+  clearFoot.rotation.z = 1.3;
+  scene.add(clearFoot);
+
+  // === GLOVE under window ===
+  var gloveG = new THREE.Group();
+  var gloveMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 });
+  // Palm
+  var palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.02, 0.1), gloveMat);
+  palm.castShadow = true;
+  gloveG.add(palm);
+  // 4 fingers
+  for (var gf = 0; gf < 4; gf++) {
+    var finger = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.015, 0.05), gloveMat);
+    finger.position.set(-0.025 + gf * 0.018, 0, -0.07);
+    gloveG.add(finger);
+  }
+  // Thumb
+  var thumb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.014, 0.018), gloveMat);
+  thumb.position.set(-0.05, 0, 0.01);
+  thumb.rotation.y = 0.5;
+  gloveG.add(thumb);
+  gloveG.position.set(-3.2, 0.025, -0.8);
+  gloveG.rotation.y = 0.8;
+  scene.add(gloveG);
+
+  // === CUT WINDOW MESH (a piece hanging) ===
+  // Just a few hanging mesh threads near window
+  var meshMat = new THREE.MeshBasicMaterial({ color: 0x444444, transparent: true, opacity: 0.5 });
+  for (var mi = 0; mi < 3; mi++) {
+    var thread = new THREE.Mesh(new THREE.PlaneGeometry(0.005, 0.3 + Math.random() * 0.2), meshMat);
+    thread.position.set(-4.9, 1.4 - mi * 0.15, -0.5 + mi * 0.3);
+    thread.rotation.x = Math.random() * 0.3;
+    scene.add(thread);
+  }
+
+  // === OPEN GLASS CABINET DOORS (broken/disturbed) ===
+  // Visual hint: shelf has open door
+  // Already exists as bookshelf — add a cabinet on opposite wall
+  var cabG = new THREE.Group();
+  var cabBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7, 1.4, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x3d2e1c, roughness: 0.78 })
+  );
+  cabBody.position.y = 0.7;
+  cabG.add(cabBody);
+  // Glass door (slightly open, transparent)
+  var glassMat = new THREE.MeshStandardMaterial({
+    color: 0xaaccdd, transparent: true, opacity: 0.25, metalness: 0.1, roughness: 0.15
+  });
+  var glassDoor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.3, 0.015), glassMat);
+  glassDoor.position.set(0.16, 0.7, 0.175);
+  glassDoor.rotation.y = -0.4;
+  cabG.add(glassDoor);
+  cabG.position.set(-4.6, 0, 0.5);
+  cabG.rotation.y = Math.PI / 2;
+  scene.add(cabG);
+
+  // === DRAWERS PULLED OUT (chaos) — on the nightstand ===
+  // Already has nightstand at -4, -3.8 — pull out a drawer
+  var drawMat = new THREE.MeshStandardMaterial({ color: 0x3d2e1c, roughness: 0.8 });
+  var drawer = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.18), drawMat);
+  drawer.position.set(-3.7, 0.15, -3.6); // pulled out to the right
+  drawer.castShadow = true;
+  scene.add(drawer);
+  // Scattered papers from drawer
+  var paperMat = new THREE.MeshBasicMaterial({ color: 0xeeeeda });
+  for (var pi = 0; pi < 5; pi++) {
+    var paper = new THREE.Mesh(new THREE.PlaneGeometry(0.1 + Math.random() * 0.05, 0.14), paperMat);
+    paper.rotation.x = -Math.PI / 2;
+    paper.position.set(
+      -3.5 + (Math.random() - 0.5) * 0.6,
+      0.01,
+      -3.7 + (Math.random() - 0.5) * 0.4
+    );
+    paper.rotation.z = Math.random() * Math.PI;
+    scene.add(paper);
+  }
+}
+
+// ======================
+//  BODY — Roblox-style rounded blocks, single physics object
+// ======================
+function buildBodyOutline() {
+  var BX=0, BZ=-2;
+
+  function mat(col,rough){return new THREE.MeshStandardMaterial({color:col,roughness:rough||0.82,metalness:0});}
+  var mSkin  = mat(0xF5C49C,0.78);
+  var mShirt = mat(0x3E4E65,0.88);
+  var mJeans = mat(0x26325A,0.90);
+  var mShoe  = mat(0x161412,0.70);
+  var mSock  = mat(0xCCCCCC,0.92);
+  var mHair  = mat(0x221508,0.88);
+  var mBelt  = mat(0x0C0C09,0.42);
+  var mBuckle= new THREE.MeshStandardMaterial({color:0xAA8828,roughness:0.24,metalness:0.76});
+  var mEye   = mat(0x180C04,0.60);
+  var mMouth = mat(0x4E1C14,0.70);
+
+  var bg=new THREE.Group();
+  function A(m,x,y,z,rx,ry,rz){
+    if(x!==undefined)m.position.set(x,y,z);
+    if(rx!==undefined)m.rotation.x=rx;
+    if(ry!==undefined)m.rotation.y=ry;
+    if(rz!==undefined)m.rotation.z=rz;
+    bg.add(m);return m;
+  }
+  function B(w,h,d,m,r,s){return new THREE.Mesh(rbox(w,h,d,r,s),m);}
+
+  // HEAD GROUP
+  var hG=new THREE.Group();
+  hG.position.set(0,.115,-.500);hG.rotation.y=0.22;bg.add(hG);
+  hG.add(B(0.220,0.220,0.220,mSkin,0.030,3));
+  var hair=B(0.226,0.122,0.226,mHair,0.032,3);hair.position.y=0.062;hG.add(hair);
+  var eL=B(0.048,0.032,0.010,mEye,0.004,1);eL.position.set(-0.052,0.014,-0.112);hG.add(eL);
+  var eR=B(0.048,0.032,0.010,mEye,0.004,1);eR.position.set(0.052,0.014,-0.112);hG.add(eR);
+  var mB=B(0.096,0.016,0.008,mMouth,0.003,1);mB.position.set(0,-0.040,-0.112);hG.add(mB);
+  var ns=B(0.030,0.024,0.028,mSkin,0.005,1);ns.position.set(0,-0.005,-0.122);hG.add(ns);
+  // Blood on temple
+  var tBlood=new THREE.Mesh(new THREE.PlaneGeometry(0.085,0.065),
+    new THREE.MeshBasicMaterial({color:0x3a0000,transparent:true,opacity:0.70,depthWrite:false}));
+  tBlood.position.set(0.100,0.006,-0.060);tBlood.rotation.y=-Math.PI/2;hG.add(tBlood);
+
+  // NECK
+  A(B(0.118,0.092,0.110,mSkin,0.018,2), 0,.108,-.384);
+  // TORSO
+  A(B(0.462,0.118,0.395,mShirt,0.028,3), 0,.063,-.148);
+  // HIPS + BELT
+  A(B(0.440,0.100,0.220,mJeans,0.022,3), 0,.058,.236);
+  A(B(0.466,0.026,0.226,mBelt,0.005,1),  0,.113,.132);
+  A(B(0.038,0.026,0.022,mBuckle,0.004,1),0,.113,.122);
+
+  // LEFT ARM
+  A(B(0.295,0.098,0.100,mShirt,0.018,3), -.368,.062,-.108, 0,-.28,0);
+  A(B(0.244,0.088,0.090,mSkin, 0.016,3), -.600,.054,-.030, 0,-.14,0);
+  // Left hand (actual hand mesh, slightly curled)
+  var lH=buildHandMesh(true);setHandCurlImmediate(lH,.28);
+  A(lH, -.758,.046,.022, -.08,-.40,0);
+
+  // RIGHT ARM
+  A(B(0.280,0.098,0.100,mShirt,0.018,3), .354,.062,-.025, 0,.20,0);
+  A(B(0.232,0.088,0.090,mSkin, 0.016,3), .570,.054,.100,  0,.10,0);
+  var rH=buildHandMesh(false);setHandCurlImmediate(rH,.22);
+  A(rH, .718,.046,.200, -.06,.36,0);
+
+  // LEFT LEG
+  A(B(0.155,0.150,0.385,mJeans,0.024,3), -.108,.078,.508);
+  A(B(0.138,0.132,0.358,mJeans,0.022,3), -.108,.068,.874);
+  A(B(0.138,0.126,0.062,mSock, 0.015,2), -.108,.064,1.085);
+  A(B(0.162,0.102,0.290,mShoe, 0.025,3), -.108,.054,1.250, 0,.04,0);
+
+  // RIGHT LEG
+  A(B(0.155,0.150,0.385,mJeans,0.024,3), .122,.078,.490);
+  A(B(0.138,0.132,0.358,mJeans,0.022,3), .124,.068,.853);
+  A(B(0.138,0.126,0.062,mSock, 0.015,2), .124,.064,1.063);
+  A(B(0.162,0.102,0.290,mShoe, 0.025,3), .128,.054,1.225, 0,-.14,0);
+
+  // Blood shirt stain
+  var stain=new THREE.Mesh(new THREE.CircleGeometry(0.112,20),
+    new THREE.MeshBasicMaterial({color:0x1e0000,transparent:true,opacity:0.60,depthWrite:false}));
+  stain.rotation.x=-Math.PI/2;stain.position.set(-0.040,0.124,-0.158);bg.add(stain);
+
+  bg.position.set(BX,0,BZ);
+  bg.traverse(function(c2){if(c2.isMesh){c2.castShadow=true;c2.receiveShadow=true;}});
+  scene.add(bg);
+
+  // Single physics object — whole body, heavy
+  var bp=registerGrabbable(bg,70,'Тіло потерпілого',.55);
+  bp.isBodyPart=true;bp.wasDisturbed=false;bp.restPos=bg.position.clone();
+  bodyParts.push(bp);
+
+  // Blood pool on floor
+  var bMat=new THREE.MeshPhysicalMaterial({color:0x1c0000,roughness:.16,clearcoat:.65,clearcoatRoughness:.10,transparent:true,opacity:.96});
+  var bLt =new THREE.MeshPhysicalMaterial({color:0x240000,roughness:.20,clearcoat:.42,transparent:true,opacity:.68});
+  function cir(r,m,x,z){var mc=new THREE.Mesh(new THREE.CircleGeometry(r,26),m);mc.rotation.x=-Math.PI/2;mc.position.set(BX+x,.003,BZ+z);scene.add(mc);}
+  cir(.42,bMat,.04,-.50);cir(.20,bMat.clone(),-.03,.06);
+  for(var bi=0;bi<10;bi++)cir(.022+Math.random()*.048,bLt.clone(),.04+bi*.07,-.48+bi*.032+Math.random()*.04);
+  for(var di=0;di<12;di++)cir(.009+Math.random()*.022,bLt.clone(),(Math.random()-.5)*1.4,-.46+Math.random()*1.52);
+  var sbM=new THREE.Mesh(new THREE.CircleGeometry(.09,12),new THREE.MeshBasicMaterial({color:0x330000,transparent:true,opacity:.46}));
+  sbM.rotation.x=-.2;sbM.position.set(BX-.04,.20,BZ-.10);scene.add(sbM);
+
+  // Crime scene tape
+  var tM=new THREE.MeshBasicMaterial({color:0xddcc20,transparent:true,opacity:.30});
+  var tp=[[-0.45,-.70],[.40,-.70],[.50,-.15],[.90,.20],[.30,.80],[.30,1.25],[-.25,1.25],[-.25,.80],[-1.0,-.10],[-.45,-.70]];
+  for(var ti=0;ti<tp.length-1;ti++){
+    var p1t=tp[ti],p2t=tp[ti+1];
+    var tdx=p2t[0]-p1t[0],tdz=p2t[1]-p1t[1],tl=Math.sqrt(tdx*tdx+tdz*tdz);
+    var tsg=new THREE.Mesh(new THREE.PlaneGeometry(tl,.022),tM);
+    tsg.rotation.x=-Math.PI/2;
+    tsg.position.set(BX+(p1t[0]+p2t[0])/2,.006,BZ+(p1t[1]+p2t[1])/2);
+    tsg.rotation.z=-Math.atan2(tdz,tdx);scene.add(tsg);}
+}
+// === JOINT CONSTRAINT SOLVER ===
+function solveJoints() {
+  for (var ji = 0; ji < bodyJoints.length; ji++) {
+    var j = bodyJoints[ji];
+    var pPos = j.parent.mesh.position;
+    var cPos = j.child.mesh.position;
+
+    var dx = cPos.x - pPos.x;
+    var dy = cPos.y - pPos.y;
+    var dz = cPos.z - pPos.z;
+    var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+    if (dist > j.maxDist && dist > 0.001) {
+      // Parts are too far apart — pull them together
+      var nx = dx / dist;
+      var ny = dy / dist;
+      var nz = dz / dist;
+      var excess = dist - j.maxDist;
+
+      // Distribution: lighter part moves more
+      var totalMass = j.parent.mass + j.child.mass;
+      var parentRatio = j.child.mass / totalMass; // parent moves less if heavier
+      var childRatio = j.parent.mass / totalMass;
+
+      // If neither is held, both move
+      if (!j.parent.held && !j.child.held) {
+        pPos.x += nx * excess * parentRatio * 0.5;
+        pPos.y += ny * excess * parentRatio * 0.5;
+        pPos.z += nz * excess * parentRatio * 0.5;
+        cPos.x -= nx * excess * childRatio * 0.5;
+        cPos.y -= ny * excess * childRatio * 0.5;
+        cPos.z -= nz * excess * childRatio * 0.5;
+
+        // Transfer some velocity (drag effect)
+        var dragFactor = 0.15;
+        j.parent.vel.x += nx * excess * dragFactor;
+        j.parent.vel.y += ny * excess * dragFactor;
+        j.parent.vel.z += nz * excess * dragFactor;
+        j.child.vel.x -= nx * excess * dragFactor;
+        j.child.vel.y -= ny * excess * dragFactor;
+        j.child.vel.z -= nz * excess * dragFactor;
+      }
+      // If child is held (grabbing a limb), drag parent toward it
+      else if (j.child.held && !j.parent.held) {
+        pPos.x += nx * excess * 0.3;
+        pPos.y += ny * excess * 0.3;
+        pPos.z += nz * excess * 0.3;
+        j.parent.vel.x += nx * excess * 0.5;
+        j.parent.vel.y += ny * excess * 0.2;
+        j.parent.vel.z += nz * excess * 0.5;
+        j.parent.onGround = false;
+      }
+      // If parent is held (grabbing torso), drag child
+      else if (j.parent.held && !j.child.held) {
+        cPos.x -= nx * excess * 0.3;
+        cPos.y -= ny * excess * 0.3;
+        cPos.z -= nz * excess * 0.3;
+        j.child.vel.x -= nx * excess * 0.5;
+        j.child.vel.y -= ny * excess * 0.2;
+        j.child.vel.z -= nz * excess * 0.5;
+        j.child.onGround = false;
+      }
+    }
+  }
+}
+
+// ======================
+//  EVIDENCE — NO MARKERS, physical objects only
+//  Each evidence object has a "discovery zone" (invisible sphere)
+// ======================
+function buildEvidence() {
+  EVIDENCE.forEach(function(ev) {
+    // Invisible discovery zone sphere — clickable area
+    var zoneMat = new THREE.MeshBasicMaterial({ visible: false });
+    var zoneGeo = new THREE.SphereGeometry(0.25, 8, 8);
+    var zone = new THREE.Mesh(zoneGeo, zoneMat);
+    zone.position.set(ev.pos[0], ev.pos[1] + 0.1, ev.pos[2]);
+    zone.userData = ev;
+    zone.userData.isDiscoveryZone = true;
+    scene.add(zone);
+    discoveryZones.push(zone);
+
+    // Subtle glow ring that appears only when discovered
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.13, 24),
+      new THREE.MeshBasicMaterial({ color: ev.color || 0xeebb00, transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(ev.pos[0], 0.005, ev.pos[2]);
+    ring.name = 'discoveryRing_' + ev.id;
+    scene.add(ring);
+
+    // Physical evidence objects (already built: axe in furniture, blood on walls, body, etc.)
+    // Additional small items:
+    if (ev.id === 4) buildGlassObj(ev.pos);
+    if (ev.id === 6) buildPhoneObj(ev.pos);
+    if (ev.id === 3) buildFootprints(ev.pos);
+  });
+
+  // Evidence #1 (blood spatters) — already on the wall from buildFurniture
+  // Evidence #2 (axe) — already built in buildFurniture
+  // Evidence #5 (body) — already built in buildBodyOutline
+  // Evidence #7 (fingerprints on door) — add subtle powder marks
+  var powderMat = new THREE.MeshBasicMaterial({ color: 0xcccccc, transparent: true, opacity: 0.15 });
+  for (var pi = 0; pi < 4; pi++) {
+    var powder = new THREE.Mesh(new THREE.CircleGeometry(0.015, 6), powderMat);
+    powder.position.set(-0.02 + pi * 0.015, 1.0 + pi * 0.03, 4.92);
+    scene.add(powder);
+  }
+}
+
+function buildGlassObj(pos) {
+  var glass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.032, 0.028, 0.1, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xbbddff, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide })
+  );
+  glass.position.set(pos[0], pos[1] + 0.05, pos[2]);
+  scene.add(glass);
+  var liquid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.026, 0.05, 16),
+    new THREE.MeshStandardMaterial({ color: 0xeedd99, transparent: true, opacity: 0.55, roughness: 0.1 })
+  );
+  liquid.position.set(pos[0], pos[1] + 0.027, pos[2]);
+  scene.add(liquid);
+}
+
+function buildPhoneObj(pos) {
+  var g = new THREE.Group();
+  g.add(makeBox(0.072, 0.009, 0.15, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.5 })));
+  var screen = makeBox(0.064, 0.001, 0.13, new THREE.MeshBasicMaterial({ color: 0x080810 }));
+  screen.position.y = 0.005;
+  g.add(screen);
+  g.position.set(pos[0] + 0.12, 0.008, pos[2] + 0.05);
+  g.rotation.y = 1.1;
+  scene.add(g);
+}
+
+function buildFootprints(pos) {
+  var fpMat = new THREE.MeshBasicMaterial({ color: 0x2a2215, transparent: true, opacity: 0.35 });
+  var shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.quadraticCurveTo(0.04, 0.02, 0.045, 0.08);
+  shape.quadraticCurveTo(0.05, 0.16, 0.04, 0.22);
+  shape.quadraticCurveTo(0.02, 0.26, 0, 0.27);
+  shape.quadraticCurveTo(-0.02, 0.26, -0.04, 0.22);
+  shape.quadraticCurveTo(-0.05, 0.16, -0.045, 0.08);
+  shape.quadraticCurveTo(-0.04, 0.02, 0, 0);
+  var geo = new THREE.ShapeGeometry(shape);
+  var f1 = new THREE.Mesh(geo, fpMat);
+  f1.rotation.x = -Math.PI / 2;
+  f1.position.set(pos[0], 0.004, pos[2]);
+  f1.rotation.z = 0.1;
+  scene.add(f1);
+  var f2 = new THREE.Mesh(geo.clone(), fpMat);
+  f2.rotation.x = -Math.PI / 2;
+  f2.position.set(pos[0] + 0.2, 0.004, pos[2] - 0.35);
+  f2.rotation.z = -0.05;
+  scene.add(f2);
+}
+
+// ======================
+//  PHYSICS & GRABBABLE OBJECTS
+// ======================
+function registerGrabbable(mesh, mass, name, radius) {
+  mesh.userData.grabbable = true;
+  mesh.userData.physName = name || 'object';
+  var obj = {
+    mesh: mesh,
+    vel: new THREE.Vector3(),
+    mass: mass || 1,
+    name: name || 'object',
+    radius: radius || 0.08,
+    onGround: true,
+    held: false,
+    isBodyPart: false
+  };
+  grabbables.push(obj);
+  return obj;
+}
+
+function findGrabbable(mesh) {
+  var current = mesh;
+  while (current) {
+    for (var i = 0; i < grabbables.length; i++) {
+      if (grabbables[i].mesh === current) return grabbables[i];
+    }
+    current = current.parent;
+  }
+  return null;
+}
+
+function buildGrabbables() {
+  var brickMat1 = new THREE.MeshStandardMaterial({ color: 0x9a5533, roughness: 0.9 });
+  var brickMat2 = new THREE.MeshStandardMaterial({ color: 0x8a4828, roughness: 0.88 });
+  var brickMat3 = new THREE.MeshStandardMaterial({ color: 0xaa6040, roughness: 0.92 });
+  var brickMats = [brickMat1, brickMat2, brickMat3];
+
+  // === BRICKS (scattered around room) ===
+  var brickPositions = [
+    [3.5, 0.04, 3.5], [-3.8, 0.04, -4.0], [2.0, 0.04, 2.0],
+    [-2.0, 0.04, 3.0], [4.0, 0.04, -3.5], [-1.5, 0.04, 4.0],
+    [3.0, 0.04, 0.5], [-4.0, 0.04, 0.0]
+  ];
+  brickPositions.forEach(function(pos, i) {
+    var brick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.08, 0.1),
+      brickMats[i % 3]
+    );
+    brick.position.set(pos[0], pos[1], pos[2]);
+    brick.rotation.y = Math.random() * Math.PI;
+    brick.castShadow = true;
+    scene.add(brick);
+    registerGrabbable(brick, 2.5, 'Цеглина', 0.12);
+  });
+
+  // === EMPTY BOTTLE ===
+  var bottleGroup = new THREE.Group();
+  var bottleBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.035, 0.22, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a5520, transparent: true, opacity: 0.6, roughness: 0.1, metalness: 0.2 })
+  );
+  bottleGroup.add(bottleBody);
+  var bottleNeck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.02, 0.06, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2a5520, transparent: true, opacity: 0.6, roughness: 0.1 })
+  );
+  bottleNeck.position.y = 0.14;
+  bottleGroup.add(bottleNeck);
+  bottleGroup.position.set(-3.5, 0.11, -2);
+  bottleGroup.rotation.z = Math.PI / 2; // lying on side
+  bottleGroup.rotation.y = 0.8;
+  bottleGroup.position.y = 0.04;
+  scene.add(bottleGroup);
+  registerGrabbable(bottleGroup, 0.5, 'Пляшка', 0.08);
+
+  // === BEER CAN ===
+  var can = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.03, 0.12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xcc8800, metalness: 0.7, roughness: 0.3 })
+  );
+  can.position.set(2.5, 0.06, 3.0);
+  scene.add(can);
+  registerGrabbable(can, 0.3, 'Бляшанка');
+
+  // === SMALL STONES ===
+  for (var si = 0; si < 5; si++) {
+    var stone = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025 + Math.random() * 0.02, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x777770, roughness: 0.9 })
+    );
+    stone.position.set(
+      -3 + Math.random() * 6,
+      0.02,
+      -3 + Math.random() * 6
+    );
+    stone.scale.y = 0.6; // flatten
+    scene.add(stone);
+    registerGrabbable(stone, 0.2, 'Камінець');
+  }
+
+  // === BOOK (fallen from shelf) ===
+  var fallenBook = makeBox(0.14, 0.025, 0.2,
+    new THREE.MeshStandardMaterial({ color: 0x8b1a1a, roughness: 0.85 }));
+  fallenBook.position.set(-3.5, 0.015, 2.8);
+  fallenBook.rotation.y = 0.7;
+  scene.add(fallenBook);
+  registerGrabbable(fallenBook, 0.8, 'Книга');
+
+  var fallenBook2 = makeBox(0.13, 0.03, 0.19,
+    new THREE.MeshStandardMaterial({ color: 0x1a3a6a, roughness: 0.85 }));
+  fallenBook2.position.set(-3.3, 0.018, 3.1);
+  fallenBook2.rotation.y = -0.4;
+  scene.add(fallenBook2);
+  registerGrabbable(fallenBook2, 0.7, 'Книга');
+
+  // === MUG (on nightstand or floor) ===
+  var mugGroup = new THREE.Group();
+  var mugBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.03, 0.09, 12),
+    new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.7 })
+  );
+  mugGroup.add(mugBody);
+  var mugHandle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.02, 0.005, 6, 8, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.7 })
+  );
+  mugHandle.position.set(0.04, 0, 0);
+  mugHandle.rotation.y = Math.PI / 2;
+  mugGroup.add(mugHandle);
+  mugGroup.position.set(-3.8, 0.6, -3.7);
+  scene.add(mugGroup);
+  registerGrabbable(mugGroup, 0.4, 'Чашка');
+
+  // === REMOTE CONTROL ===
+  var remote = makeBox(0.04, 0.015, 0.15,
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }));
+  remote.position.set(3.2, 0.42, -1.2);
+  scene.add(remote);
+  registerGrabbable(remote, 0.2, 'Пульт');
+
+  // === KEYS ===
+  var keysGroup = new THREE.Group();
+  var keyRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.02, 0.003, 6, 12),
+    new THREE.MeshStandardMaterial({ color: 0xccaa44, metalness: 0.8, roughness: 0.2 })
+  );
+  keysGroup.add(keyRing);
+  for (var ki = 0; ki < 3; ki++) {
+    var key = makeBox(0.006, 0.002, 0.04,
+      new THREE.MeshStandardMaterial({ color: 0xbbaa33, metalness: 0.8, roughness: 0.25 }));
+    key.position.set(Math.sin(ki) * 0.015, 0, -0.03);
+    key.rotation.y = ki * 0.3;
+    keysGroup.add(key);
+  }
+  keysGroup.position.set(0.5, 0.78, -3.3);
+  scene.add(keysGroup);
+  registerGrabbable(keysGroup, 0.1, 'Ключі');
+
+  // === Register existing scene objects as grabbable ===
+  // Axe
+  var axe = scene.getObjectByName('grabbable_axe');
+  if (axe) registerGrabbable(axe, 3, 'Топор', 0.2);
+
+  // Pen (find it near table)
+  scene.traverse(function(child) {
+    // We'll register the pen, ashtray by checking geometry/position
+    // Skip — too fragile. The items above are enough.
+  });
+}
+
+// === GRAB / THROW MECHANICS ===
+function tryGrab(origin, direction, isVR) {
+  raycaster.set(origin, direction);
+  var allMeshes = [];
+  grabbables.forEach(function(g) {
+    if (!g.held) allMeshes.push(g.mesh);
+    // Also add children for groups
+    g.mesh.traverse(function(c) { if (c.isMesh && !g.held) allMeshes.push(c); });
+  });
+  var hits = raycaster.intersectObjects(allMeshes, false);
+  if (hits.length > 0 && hits[0].distance < 3) {
+    var gObj = findGrabbable(hits[0].object);
+    if (gObj) {
+      gObj.held = true;
+      gObj.onGround = false;
+      gObj.vel.set(0, 0, 0);
+      if (isVR) {
+        vrHeldObject = gObj;
+      } else {
+        heldObject = gObj;
+        if (rightHandMesh) {
+          rightHandMesh.add(gObj.mesh);
+          gObj.mesh.position.set(0, -0.005, -0.072);
+          gObj.mesh.rotation.set(0, 0, 0);
+        }
+        animateHandCurl(rightHandMesh, 1);
+      }
+      sfxGrab();
+      toast(gObj.name);
+      return true;
+    }
+  }
+  return false;
+}
+
+function releaseObject(gObj, throwVel) {
+  if (!gObj) return;
+  gObj.held = false;
+
+  if (throwVel && throwVel.length() > 1) sfxThrow();
+  // Limit throw velocity for heavy objects
+  if (throwVel) {
+    var maxThrowSpeed = 12 / Math.max(gObj.mass, 1); // heavy = slow throw
+    if (maxThrowSpeed < 1) maxThrowSpeed = 1;
+    var speed = throwVel.length();
+    if (speed > maxThrowSpeed) {
+      throwVel.multiplyScalar(maxThrowSpeed / speed);
+    }
+  }
+
+  gObj.vel.copy(throwVel || new THREE.Vector3());
+  // Re-add to scene at current world position
+  var worldPos = new THREE.Vector3();
+  gObj.mesh.getWorldPosition(worldPos);
+  var worldQuat = new THREE.Quaternion();
+  gObj.mesh.getWorldQuaternion(worldQuat);
+  scene.add(gObj.mesh);
+  gObj.mesh.position.copy(worldPos);
+  gObj.mesh.quaternion.copy(worldQuat);
+
+  // Body parts: update rest position to where it was dropped
+  if (gObj.isBodyPart && gObj.restPos) {
+    gObj.restPos.copy(worldPos);
+    gObj.wasDisturbed = true;
+  }
+}
+
+function updatePhysics(dt) {
+  try {
+  var i, j, g, g2;
+
+  // Clamp dt to prevent explosion on tab-back
+  if (dt > 0.05) dt = 0.05;
+
+  // === GRAVITY & MOVEMENT ===
+  for (i = 0; i < grabbables.length; i++) {
+    g = grabbables[i];
+    if (g.held) continue;
+
+    // === RIGOR MORTIS for body parts ===
+    if (g.isBodyPart && g.restPos) {
+      // Body parts are stiff — they resist movement
+      // Only move if velocity is significant (hit by something)
+      var speed = g.vel.length();
+
+      if (speed < 0.3 && !g.wasDisturbed) {
+        // Not disturbed — hold rest position firmly
+        g.mesh.position.lerp(g.restPos, 0.15);
+        g.vel.multiplyScalar(0.8);
+        g.onGround = true;
+        continue; // skip normal physics
+      }
+
+      // Mark as disturbed if moving fast
+      if (speed > 1.0) g.wasDisturbed = true;
+
+      // If disturbed, apply reduced gravity and strong damping
+      g.vel.y += GRAVITY * 0.5 * dt; // half gravity (stiff body resists)
+
+      // Spring back to rest position (rigor mortis)
+      var springForce = g.wasDisturbed ? 0.5 : 2.0;
+      g.vel.x += (g.restPos.x - g.mesh.position.x) * springForce * dt;
+      g.vel.z += (g.restPos.z - g.mesh.position.z) * springForce * dt;
+
+      // Strong damping — body is stiff, not bouncy
+      g.vel.multiplyScalar(0.96);
+
+      // If nearly back to rest and slow, reset disturbed state
+      var distFromRest = g.mesh.position.distanceTo(g.restPos);
+      if (distFromRest < 0.05 && speed < 0.1) {
+        g.wasDisturbed = false;
+      }
+    } else {
+      // Normal objects — full gravity
+      g.vel.y += GRAVITY * dt;
+    }
+
+    // Apply velocity
+    g.mesh.position.x += g.vel.x * dt;
+    g.mesh.position.y += g.vel.y * dt;
+    g.mesh.position.z += g.vel.z * dt;
+
+    // Floor collision
+    var minY = g.radius * 0.5;
+    if (minY < 0.015) minY = 0.015;
+    if (g.mesh.position.y < minY) {
+      g.mesh.position.y = minY;
+      if (Math.abs(g.vel.y) > 0.5) {
+        var impactSpd = Math.abs(g.vel.y);
+        if (impactSpd > 1.5 && !g.isBodyPart) {
+          var _now = performance.now();
+          if (!g._lastImpact || _now - g._lastImpact > 280) {
+            g._lastImpact = _now;
+            sfxImpact(impactSpd);
+          }
+        }
+        g.vel.y = -g.vel.y * BOUNCE;
+        // Tumble on impact
+        g.mesh.rotation.x += g.vel.x * 0.1;
+        g.mesh.rotation.z += g.vel.z * 0.1;
+      } else {
+        g.vel.y = 0;
+        g.onGround = true;
+      }
+      g.vel.x *= FRICTION;
+      g.vel.z *= FRICTION;
+    }
+
+    // Wall collisions
+    var hw = 4.7;
+    if (g.mesh.position.x > hw) { g.mesh.position.x = hw; g.vel.x = -g.vel.x * BOUNCE; }
+    if (g.mesh.position.x < -hw) { g.mesh.position.x = -hw; g.vel.x = -g.vel.x * BOUNCE; }
+    if (g.mesh.position.z > hw) { g.mesh.position.z = hw; g.vel.z = -g.vel.z * BOUNCE; }
+    if (g.mesh.position.z < -hw) { g.mesh.position.z = -hw; g.vel.z = -g.vel.z * BOUNCE; }
+    if (g.mesh.position.y > 2.8) { g.mesh.position.y = 2.8; g.vel.y = -g.vel.y * BOUNCE; }
+
+    // === FURNITURE (static box) collisions ===
+    var px = g.mesh.position.x, py = g.mesh.position.y, pz = g.mesh.position.z;
+    var r = g.radius;
+    for (var sc = 0; sc < staticColliders.length; sc++) {
+      var box = staticColliders[sc];
+      // Check if sphere (pos + radius) overlaps AABB
+      // Find closest point on box to sphere center
+      var cx = Math.max(box.minX, Math.min(px, box.maxX));
+      var cy = Math.max(box.minY, Math.min(py, box.maxY));
+      var cz = Math.max(box.minZ, Math.min(pz, box.maxZ));
+      var ddx = px - cx, ddy = py - cy, ddz = pz - cz;
+      var distSq = ddx * ddx + ddy * ddy + ddz * ddz;
+
+      if (distSq < r * r && distSq > 0.0001) {
+        // Collision with furniture!
+        var dist = Math.sqrt(distSq);
+        var nx = ddx / dist, ny = ddy / dist, nz = ddz / dist;
+        // Push out
+        var penetration = r - dist;
+        g.mesh.position.x += nx * penetration;
+        g.mesh.position.y += ny * penetration;
+        g.mesh.position.z += nz * penetration;
+        // Reflect velocity
+        var vDotN = g.vel.x * nx + g.vel.y * ny + g.vel.z * nz;
+        if (vDotN < 0) { // only if moving into the box
+          g.vel.x -= (1 + BOUNCE) * vDotN * nx;
+          g.vel.y -= (1 + BOUNCE) * vDotN * ny;
+          g.vel.z -= (1 + BOUNCE) * vDotN * nz;
+          // Friction along surface
+          g.vel.x *= 0.9;
+          g.vel.z *= 0.9;
+          // Spin on impact
+          g.mesh.rotation.x += (Math.random() - 0.5) * 0.3;
+          g.mesh.rotation.z += (Math.random() - 0.5) * 0.3;
+        }
+      } else if (distSq === 0) {
+        // Object center is INSIDE box — push out on shortest axis
+        var dx1 = px - box.minX, dx2 = box.maxX - px;
+        var dy1 = py - box.minY, dy2 = box.maxY - py;
+        var dz1 = pz - box.minZ, dz2 = box.maxZ - pz;
+        var minPen = Math.min(dx1, dx2, dy1, dy2, dz1, dz2);
+        if (minPen === dx1) { g.mesh.position.x = box.minX - r; g.vel.x = -Math.abs(g.vel.x) * BOUNCE; }
+        else if (minPen === dx2) { g.mesh.position.x = box.maxX + r; g.vel.x = Math.abs(g.vel.x) * BOUNCE; }
+        else if (minPen === dy1) { g.mesh.position.y = box.minY - r; g.vel.y = -Math.abs(g.vel.y) * BOUNCE; }
+        else if (minPen === dy2) { g.mesh.position.y = box.maxY + r; g.vel.y = Math.abs(g.vel.y) * BOUNCE; }
+        else if (minPen === dz1) { g.mesh.position.z = box.minZ - r; g.vel.z = -Math.abs(g.vel.z) * BOUNCE; }
+        else { g.mesh.position.z = box.maxZ + r; g.vel.z = Math.abs(g.vel.z) * BOUNCE; }
+      }
+    }
+
+    // Damping
+    if (g.onGround) {
+      g.vel.x *= 0.95;
+      g.vel.z *= 0.95;
+      if (Math.abs(g.vel.x) < 0.005) g.vel.x = 0;
+      if (Math.abs(g.vel.z) < 0.005) g.vel.z = 0;
+    }
+    // Air drag
+    g.vel.x *= 0.998;
+    g.vel.z *= 0.998;
+  }
+
+  // === OBJECT-TO-OBJECT COLLISIONS (max 200 checks per frame) ===
+  var collisionChecks = 0;
+  for (i = 0; i < grabbables.length; i++) {
+    g = grabbables[i];
+    if (g.held) continue;
+    var posA = g.mesh.position;
+
+    for (j = i + 1; j < grabbables.length; j++) {
+      g2 = grabbables[j];
+      if (g2.held) continue;
+
+      // Skip body-part vs body-part collisions UNLESS one is moving fast
+      // (prevents explosion on start, but allows thrown objects to scatter body)
+      if (g.isBodyPart && g2.isBodyPart) {
+        var speed1 = g.vel.length();
+        var speed2 = g2.vel.length();
+        if (speed1 < 1.0 && speed2 < 1.0) continue;
+      }
+
+      var posB = g2.mesh.position;
+      collisionChecks++;
+      if (collisionChecks > 300) break;
+      var dx = posB.x - posA.x;
+      var dy = posB.y - posA.y;
+      var dz = posB.z - posA.z;
+      var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      var minDist = g.radius + g2.radius;
+
+      if (dist < minDist && dist > 0.001) {
+        // Collision detected!
+        // Normalize collision axis
+        var nx = dx / dist;
+        var ny = dy / dist;
+        var nz = dz / dist;
+
+        // Separate objects (push apart)
+        var overlap = minDist - dist;
+        var totalMass = g.mass + g2.mass;
+        var ratioA = g2.mass / totalMass;
+        var ratioB = g.mass / totalMass;
+
+        posA.x -= nx * overlap * ratioA;
+        posA.y -= ny * overlap * ratioA;
+        posA.z -= nz * overlap * ratioA;
+        posB.x += nx * overlap * ratioB;
+        posB.y += ny * overlap * ratioB;
+        posB.z += nz * overlap * ratioB;
+
+        // Relative velocity along collision normal
+        var dvx = g.vel.x - g2.vel.x;
+        var dvy = g.vel.y - g2.vel.y;
+        var dvz = g.vel.z - g2.vel.z;
+        var relVelNormal = dvx * nx + dvy * ny + dvz * nz;
+
+        // Only resolve if objects are moving toward each other
+        if (relVelNormal > 0) {
+          // Coefficient of restitution (bounciness)
+          var restitution = 0.4;
+
+          // Impulse scalar
+          var impulse = -(1 + restitution) * relVelNormal / totalMass;
+
+          // Apply impulse
+          g.vel.x += impulse * g2.mass * nx;
+          g.vel.y += impulse * g2.mass * ny;
+          g.vel.z += impulse * g2.mass * nz;
+          g2.vel.x -= impulse * g.mass * nx;
+          g2.vel.y -= impulse * g.mass * ny;
+          g2.vel.z -= impulse * g.mass * nz;
+
+          // Wake up both objects
+          g.onGround = false;
+          g2.onGround = false;
+          // Disturb body parts on impact
+          if (g.isBodyPart) g.wasDisturbed = true;
+          if (g2.isBodyPart) g2.wasDisturbed = true;
+
+          // Spin on impact (proportional to impulse)
+          var spinForce = Math.abs(impulse) * 2;
+          g.mesh.rotation.x += (Math.random() - 0.5) * spinForce / g.mass;
+          g.mesh.rotation.z += (Math.random() - 0.5) * spinForce / g.mass;
+          g2.mesh.rotation.x += (Math.random() - 0.5) * spinForce / g2.mass;
+          g2.mesh.rotation.z += (Math.random() - 0.5) * spinForce / g2.mass;
+        }
+      }
+    }
+    if (collisionChecks > 300) break;
+  }
+
+  // === DESKTOP: held object follows camera ===
+  if (heldObject && !vrActive) {
+    var camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    var holdPos = camera.position.clone().add(camDir.multiplyScalar(0.6));
+    holdPos.y -= 0.15;
+    // Heavy objects: slow drag instead of snapping to position
+    if (heldObject.mass > 10) {
+      var dragSpeed = 1.5 / heldObject.mass; // heavier = slower
+      heldObject.mesh.position.lerp(holdPos, dragSpeed);
+    } else {
+      heldObject.mesh.position.copy(holdPos);
+    }
+    heldObject.mesh.rotation.y += dt * 0.5;
+  }
+
+  // === SOLVE BODY JOINTS (keep parts connected) ===
+  // Run multiple iterations for stability
+  for (var iter = 0; iter < 3; iter++) {
+    solveJoints();
+  }
+
+  } catch(e) { console.warn('Physics error:', e.message); }
+}
+
+// ======================
+//  DUST
+// ======================
+function buildDust() {
+  var count = 200;
+  var geo = new THREE.BufferGeometry();
+  var positions = new Float32Array(count * 3);
+  var vels = [];
+  for (var i = 0; i < count; i++) {
+    positions[i * 3]     = (Math.random() - 0.5) * ROOM_W;
+    positions[i * 3 + 1] = Math.random() * ROOM_H;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * ROOM_D;
+    vels.push((Math.random() - 0.5) * 0.002, (Math.random() - 0.5) * 0.0008, (Math.random() - 0.5) * 0.002);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.userData = { velocities: vels };
+  dustParticles = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xccbb99, size: 0.012, transparent: true, opacity: 0.25, sizeAttenuation: true
+  }));
+  scene.add(dustParticles);
+}
+
+
+// ======================
+//  HAND CURL ANIMATION
+// ======================
+function _applyCurl(ud,t){
+  var fp=ud.fingerProximal||[],fm=ud.fingerMiddle||[],fd=ud.fingerDistal||[];
+  for(var i=0;i<fp.length;i++){
+    if(fp[i])fp[i].rotation.x=-Math.PI/2+t*1.45;
+    if(fm[i])fm[i].rotation.x=t*1.60;
+    if(fd[i])fd[i].rotation.x=t*1.20;
+  }
+  var side=ud.isLeft?1:-1;
+  if(ud.thumbProximal){ud.thumbProximal.rotation.z=side*(0.52-t*0.52);ud.thumbProximal.rotation.x=0.26+t*0.38;}
+  if(ud.thumbDistal){ud.thumbDistal.rotation.x=t*0.45;}
+}
+function setHandCurlImmediate(hm,t){
+  if(!hm||!hm.userData)return;
+  hm.userData.curl=t;hm.userData.targetCurl=t;_applyCurl(hm.userData,t);
+}
+function animateHandCurl(hm,target){
+  if(!hm||!hm.userData)return;
+  hm.userData.targetCurl=Math.max(0,Math.min(1,target));
+}
+
+// ======================
+//  ROBLOX-STYLE ROUNDED BOX GEOMETRY
+// ======================
+function rbox(w,h,d,r,sub){
+  sub=sub||3;
+  if(r===undefined)r=Math.min(w,h,d)*0.13;
+  r=Math.min(r,w/2-.001,h/2-.001,d/2-.001);
+  var geo=new THREE.BoxGeometry(w,h,d,sub,sub,sub);
+  var pos=geo.attributes.position;
+  var hw=w/2-r,hh=h/2-r,hd=d/2-r;
+  for(var i=0;i<pos.count;i++){
+    var x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    var cx=Math.max(-hw,Math.min(hw,x));
+    var cy=Math.max(-hh,Math.min(hh,y));
+    var cz=Math.max(-hd,Math.min(hd,z));
+    var dx=x-cx,dy=y-cy,dz=z-cz;
+    var dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(dist>0.0001)pos.setXYZ(i,cx+dx/dist*r,cy+dy/dist*r,cz+dz/dist*r);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// ======================
+//  FORENSIC RULER (лінійка в лівій руці)
+// ======================
+function buildForensicRuler() {
+  // Г-подібна криміналістична масштабна лінійка НП України
+  // Canvas-текстура: шаховий фото-маркер, поділки см, підписи КЕО·НП
+  // BoxGeometry +Y face UV: U→X(WID), V→Z(LA). flipY=false: canvas y=0 → Z=0 (кут)
+  var g = new THREE.Group();
+
+  var LA=0.200, SA=0.100, WID=0.022, THK=0.003;
+  var mSide = new THREE.MeshStandardMaterial({color:0xe8e8e4, roughness:0.92});
+  var mEdge = new THREE.MeshStandardMaterial({color:0x666666, roughness:0.75});
+  var PPC = 30; // пікселів на сантиметр
+
+  // ── Малює canvas для одного плеча (без rotate/save — максимальна сумісність) ─
+  function _armCanvas(lenCm, widCm, isLong) {
+    var SQpx = PPC;
+    var cw = isLong ? Math.round(widCm*PPC) : Math.round(lenCm*PPC);
+    var ch = isLong ? Math.round(lenCm*PPC) : Math.round(widCm*PPC);
+    var cv = document.createElement('canvas');
+    cv.width = cw; cv.height = ch;
+    var cx = cv.getContext('2d');
+    if (!cx) return cv;
+
+    // Фон: матовий молочний
+    cx.fillStyle = '#f0f0ec';
+    cx.fillRect(0, 0, cw, ch);
+
+    // Шаховий фото-маркер: чорні квадрати (2 ряди × 4 стовпці для long; 4×2 для short)
+    var cols = isLong ? 2 : 4;
+    var rows = isLong ? 4 : 2;
+    for (var ri = 0; ri < cols; ri++) {
+      for (var ci = 0; ci < rows; ci++) {
+        if ((ri + ci) % 2 === 0) {
+          cx.fillStyle = '#111111';
+          cx.fillRect(ri * SQpx, ci * SQpx, SQpx - 1, SQpx - 1);
+        }
+      }
+    }
+
+    // Поділки вздовж довжини плеча
+    var total = Math.round(lenCm);
+    var pStep = isLong ? ch / total : cw / total;
+    for (var n = 0; n <= total; n++) {
+      var pos = Math.round(n * pStep);
+      var isMaj = n % 10 === 0, isMed = n % 5 === 0;
+      var lineFrac = isMaj ? 0.75 : isMed ? 0.58 : 0.36;
+      var lineLen = Math.round(lineFrac * (isLong ? cw : ch));
+      cx.fillStyle = '#111111';
+      if (isLong) { cx.fillRect(0, pos, lineLen, 1); }
+      else        { cx.fillRect(pos, 0, 1, lineLen); }
+      // Половинки
+      if (n < total) {
+        var hpos = Math.round(pos + pStep * 0.5);
+        var hLen = Math.round(0.28 * (isLong ? cw : ch));
+        if (isLong) { cx.fillRect(0, hpos, hLen, 1); }
+        else        { cx.fillRect(hpos, 0, 1, hLen); }
+      }
+    }
+
+    // Червона смуга по краю — ознака криміналістичного інструмента НП
+    cx.fillStyle = '#cc0000';
+    if (isLong) { cx.fillRect(cw - 5, 0, 5, ch); }
+    else        { cx.fillRect(0, ch - 5, cw, 5); }
+
+    // Тонка рамка
+    cx.strokeStyle = '#555555';
+    cx.lineWidth = 1;
+    cx.strokeRect(0, 0, cw, ch);
+
+    return cv;
+  }
+
+  // ── ДОВГЕ ПЛЕЧЕ: BoxGeometry(WID,THK,LA) → top face U=WID, V=LA ────
+  var texLA = new THREE.CanvasTexture(_armCanvas(20, 2.2, true));
+  texLA.flipY = false; // canvas y=0 → V=0 → Z=0 (кут лінійки)
+  var matLA = [mSide, mSide,
+    new THREE.MeshStandardMaterial({map:texLA, roughness:0.88}),
+    mSide, mSide, mSide];
+  var la = new THREE.Mesh(new THREE.BoxGeometry(WID, THK, LA), matLA);
+  la.position.set(0, 0, -LA/2); la.castShadow=true; g.add(la);
+  var laEdge = new THREE.Mesh(new THREE.BoxGeometry(WID+0.001, THK+0.0004, LA+0.001), mEdge);
+  laEdge.position.set(0, -0.0003, -LA/2); g.add(laEdge);
+
+  // ── КОРОТКЕ ПЛЕЧЕ: BoxGeometry(SA,THK,WID) → top face U=SA, V=WID ─
+  var texSA = new THREE.CanvasTexture(_armCanvas(10, 2.2, false));
+  texSA.flipY = false;
+  var matSA = [mSide, mSide,
+    new THREE.MeshStandardMaterial({map:texSA, roughness:0.88}),
+    mSide, mSide, mSide];
+  var sa = new THREE.Mesh(new THREE.BoxGeometry(SA, THK, WID), matSA);
+  sa.position.set(WID/2+SA/2, 0, -WID/2); sa.castShadow=true; g.add(sa);
+  var saEdge = new THREE.Mesh(new THREE.BoxGeometry(SA+0.001, THK+0.0004, WID+0.001), mEdge);
+  saEdge.position.set(WID/2+SA/2, -0.0003, -WID/2); g.add(saEdge);
+
+  return g;
+}
+
+// ======================
+//  HAND MESH (Roblox-style rounded blocks, full finger animation)
+// ======================
+function buildHandMesh(isLeft){
+  var g=new THREE.Group();
+  g.userData.isLeft=!!isLeft;
+  g.userData.curl=0;g.userData.targetCurl=0;g.userData.throwAnim=0;
+  g.userData.fingerProximal=[];g.userData.fingerMiddle=[];g.userData.fingerDistal=[];
+  g.userData.thumbProximal=null;g.userData.thumbDistal=null;g.userData.fingers=[];
+
+  var skinMat=new THREE.MeshStandardMaterial({color:0xF2BF96,roughness:0.76,metalness:0});
+  var nailMat=new THREE.MeshStandardMaterial({color:0xE8D0AE,roughness:0.30,metalness:0.04});
+  var side=isLeft?-1:1;
+
+  // Palm
+  g.add(new THREE.Mesh(rbox(0.082,0.022,0.090,0.012,2),skinMat));
+  [-0.026,-0.008,.010,.026].forEach(function(ox){
+    var kn=new THREE.Mesh(rbox(0.016,0.010,0.014,0.004,1),skinMat);
+    kn.position.set(ox,0.014,-.038);g.add(kn);
+  });
+  // Wrist
+  var wM=new THREE.Mesh(rbox(0.068,0.019,0.052,0.010,2),skinMat);
+  wM.position.set(0,0,.062);g.add(wM);
+  // Thenar mound
+  var th=new THREE.Mesh(rbox(0.028,0.014,0.040,0.006,1),skinMat);
+  th.position.set(side*.028,.012,.018);g.add(th);
+
+  // Thumb
+  var tP=new THREE.Group();
+  tP.add(new THREE.Mesh(rbox(0.028,0.026,0.036,0.008,2),skinMat));
+  var tn=new THREE.Mesh(rbox(0.020,0.003,0.020,0.003,1),nailMat);tn.position.set(0,0.014,0);tP.add(tn);
+  tP.position.set(side*.042,0,.016);tP.rotation.z=side*.52;tP.rotation.x=.26;
+  g.add(tP);g.userData.thumbProximal=tP;
+  var tD=new THREE.Group();
+  tD.add(new THREE.Mesh(rbox(0.025,0.024,0.030,0.007,2),skinMat));
+  var tdn=new THREE.Mesh(rbox(0.018,0.003,0.018,0.003,1),nailMat);tdn.position.set(0,0.013,0);tD.add(tdn);
+  tD.position.y=.037;tP.add(tD);
+  g.userData.thumbDistal=tD;g.userData.thumb=tP;
+
+  // Four fingers — 3 rounded-box phalanges each
+  var FL=[
+    {ox:-.026,oz:-.048,l:[.036,.025,.018],wh:.020},
+    {ox:-.008,oz:-.052,l:[.040,.028,.020],wh:.022},
+    {ox: .010,oz:-.050,l:[.036,.025,.018],wh:.020},
+    {ox: .025,oz:-.043,l:[.026,.018,.013],wh:.016},
+  ];
+  FL.forEach(function(fl){
+    var wh=fl.wh,wh2=wh*.88,wh3=wh*.76;
+    var pG=new THREE.Group();pG.position.set(fl.ox,0,fl.oz);pG.rotation.x=-Math.PI/2;
+    g.add(pG);g.userData.fingerProximal.push(pG);g.userData.fingers.push(pG);
+    var pm=new THREE.Mesh(rbox(wh,wh,fl.l[0],wh*.16,2),skinMat);pm.position.y=fl.l[0]/2;pG.add(pm);
+    var mG=new THREE.Group();mG.position.y=fl.l[0];pG.add(mG);g.userData.fingerMiddle.push(mG);
+    var mm=new THREE.Mesh(rbox(wh2,wh2,fl.l[1],wh2*.16,2),skinMat);mm.position.y=fl.l[1]/2;mG.add(mm);
+    var dG=new THREE.Group();dG.position.y=fl.l[1];mG.add(dG);g.userData.fingerDistal.push(dG);
+    var dm=new THREE.Mesh(rbox(wh3,wh3,fl.l[2],wh3*.16,2),skinMat);dm.position.y=fl.l[2]/2;dG.add(dm);
+    var nail=new THREE.Mesh(rbox(wh3*.85,.0016,fl.l[2]*.60,.0005,1),nailMat);
+    nail.position.set(0,wh3*.52+.001,fl.l[2]*.25);dG.add(nail);
+  });
+  return g;
+}
+// ======================
+//  VR SETUP
+// ======================
+function setupVR() {
+  var ctrl0 = renderer.xr.getController(0);
+  var ctrl1 = renderer.xr.getController(1);
+  var grip0 = renderer.xr.getControllerGrip(0);
+  var grip1 = renderer.xr.getControllerGrip(1);
+
+  vrControllers = [ctrl0, ctrl1];
+  // Add controllers to camera group so they move with dolly
+  cameraGroup.add(ctrl0);
+  cameraGroup.add(ctrl1);
+  cameraGroup.add(grip0);
+  cameraGroup.add(grip1);
+  [ctrl0,ctrl1].forEach(function(ctrl,idx){
+    var hm=buildHandMesh(idx===0);ctrl.add(hm);
+    ctrl.userData=ctrl.userData||{};ctrl.userData.handMesh=hm;
+  });
+
+  // Controller visual: simple ray line
+  function addRayLine(ctrl, color) {
+    var points = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -4)];
+    var geo = new THREE.BufferGeometry().setFromPoints(points);
+    var line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.5 }));
+    ctrl.add(line);
+  }
+
+  addRayLine(ctrl0, 0xff4444);
+  addRayLine(ctrl1, 0x4488ff);
+
+  // Controller body visuals
+  function addCtrlBody(ctrl) {
+    var body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.025, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.5, roughness: 0.4 })
+    );
+    ctrl.add(body);
+  }
+
+  ctrl0.addEventListener('connected', function() { addCtrlBody(ctrl0); });
+  ctrl1.addEventListener('connected', function() { addCtrlBody(ctrl1); });
+
+  // Teleport marker
+  var ringGeo = new THREE.RingGeometry(0.15, 0.22, 32);
+  ringGeo.rotateX(-Math.PI / 2);
+  teleportMarker = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+  var innerCircle = new THREE.Mesh(
+    new THREE.CircleGeometry(0.12, 32),
+    new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.2 })
+  );
+  innerCircle.rotation.x = -Math.PI / 2;
+  teleportMarker.add(innerCircle);
+  teleportMarker.visible = false;
+  scene.add(teleportMarker);
+}
+
+// ======================
+//  VR 3D INFO PANEL
+// ======================
+function buildVRInfoPanel() {
+  vrInfoPanel = new THREE.Group();
+  vrInfoPanel.visible = false;
+
+  // Background
+  var bg = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2, 0.7),
+    new THREE.MeshBasicMaterial({ color: 0x111118, transparent: true, opacity: 0.94, side: THREE.DoubleSide })
+  );
+  vrInfoPanel.add(bg);
+
+  // Border
+  var border = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.22, 0.72),
+    new THREE.MeshBasicMaterial({ color: 0xddaa20, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+  );
+  border.position.z = -0.001;
+  vrInfoPanel.add(border);
+
+  // Text canvas
+  var canvas = document.createElement('canvas');
+  canvas.width = 640; canvas.height = 400;
+  var tex = new THREE.CanvasTexture(canvas);
+  vrInfoPanel.userData = { canvas: canvas, ctx: canvas.getContext('2d'), texture: tex };
+
+  var textPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.16, 0.66),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+  );
+  textPlane.position.z = 0.001;
+  vrInfoPanel.add(textPlane);
+
+  scene.add(vrInfoPanel);
+}
+
+function updateVRInfoPanel(ev) {
+  var ctx = vrInfoPanel.userData.ctx;
+  var w = 640, h = 400;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = '#ddaa20';
+  ctx.fillRect(0, 0, w, 5);
+
+  ctx.fillStyle = '#bba030';
+  ctx.font = 'bold 18px monospace';
+  ctx.fillText('ДОКАЗ #' + ev.id + ' — ' + ev.type, 20, 32);
+
+  ctx.fillStyle = '#e8d870';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.fillText(ev.name, 20, 68);
+
+  ctx.fillStyle = '#b0a890';
+  ctx.font = '16px sans-serif';
+  wrapTextVR(ctx, ev.desc, 20, 100, w - 40, 22);
+
+  vrInfoPanel.userData.texture.needsUpdate = true;
+  vrInfoPanel.visible = true;
+
+  // Position in front of camera
+  var camPos = new THREE.Vector3();
+  var camDir = new THREE.Vector3(0, 0, -1);
+  camera.getWorldPosition(camPos);
+  camera.getWorldDirection(camDir);
+  vrInfoPanel.position.copy(camPos).add(camDir.multiplyScalar(1.8));
+  vrInfoPanel.position.y = Math.max(vrInfoPanel.position.y, 1.2);
+  vrInfoPanel.lookAt(camPos);
+}
+
+// ======================
+//  UI
+// ======================
+// ======================
+//  GAME LOGIC
+// ======================
+function discoverEvidence(ev) {
+  if (gameState.found[ev.id]) return; // already found
+  if (gameState.phase !== 'search') return;
+
+  gameState.found[ev.id] = true;
+  sfxDiscover();
+  var foundCount = Object.keys(gameState.found).length;
+
+  // Show discovery ring
+  var ring = scene.getObjectByName('discoveryRing_' + ev.id);
+  if (ring) ring.material.opacity = 0.5;
+
+  // Update counter
+  document.getElementById('found-count').textContent = foundCount + ' / 7';
+
+  // Start quiz immediately (no description shown)
+  startQuiz(ev);
+
+  toast('Доказ #' + ev.id + ' знайдено!');
+}
+
+function showEvCard(ev) {
+  var c = document.getElementById('evidence-card');
+  c.querySelector('.ev-num').textContent = 'ДОКАЗ #' + ev.id + ' — ' + ev.type;
+  c.querySelector('h3').textContent = ev.name;
+  c.querySelector('p').textContent = ev.desc;
+  c.querySelector('.tag').textContent = ev.type;
+  c.classList.add('show');
+}
+function hideEvCard() { document.getElementById('evidence-card').classList.remove('show'); }
+
+function startQuiz(ev) {
+  gameState.phase = 'quiz';
+  gameState.currentQuiz = ev;
+  gameState.currentQ = 0;
+  if (document.exitPointerLock) document.exitPointerLock();
+  showQuizQuestion();
+}
+
+function showQuizQuestion() {
+  var ev = gameState.currentQuiz;
+  var qIdx = gameState.currentQ;
+  var quiz = ev.quiz[qIdx];
+
+  var panel = document.getElementById('quiz-panel');
+  panel.style.display = 'block';
+
+  document.getElementById('quiz-header').textContent =
+    'ДОКАЗ #' + ev.id + ' · ПИТАННЯ ' + (qIdx + 1) + '/2';
+  document.getElementById('quiz-question').textContent = quiz.q;
+  document.getElementById('quiz-feedback').style.display = 'none';
+
+  var optsDiv = document.getElementById('quiz-options');
+  optsDiv.innerHTML = '';
+  quiz.opts.forEach(function(opt, i) {
+    var btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = String.fromCharCode(1040 + i) + ') ' + opt; // А, Б, В, Г
+    btn.onclick = function() { answerQuiz(i); };
+    optsDiv.appendChild(btn);
+  });
+
+  // Also update VR panel
+  if (vrActive) updateVRQuizPanel(ev, qIdx);
+}
+
+
+function answerQuiz(chosenIdx) {
+  if (quizAnswered) return; // prevent double-click
+  quizAnswered = true;
+
+  var ev = gameState.currentQuiz;
+  var qIdx = gameState.currentQ;
+  var quiz = ev.quiz[qIdx];
+  var isCorrect = (chosenIdx === quiz.correct);
+
+  if (isCorrect) { gameState.score++; sfxCorrect(); } else { sfxWrong(); }
+
+  // Visual feedback — HTML (for desktop)
+  var opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach(function(btn, i) {
+    btn.classList.add('disabled');
+    if (i === quiz.correct) btn.classList.add('correct');
+    if (i === chosenIdx && !isCorrect) btn.classList.add('wrong');
+  });
+
+  var fb = document.getElementById('quiz-feedback');
+  fb.style.display = 'block';
+  if (isCorrect) {
+    fb.style.color = '#60cc60';
+    fb.textContent = '✓ Правильно!';
+  } else {
+    fb.style.color = '#ee6060';
+    fb.textContent = '✗ Неправильно. Вірна відповідь: ' + quiz.opts[quiz.correct];
+  }
+
+  // Visual feedback — VR 3D panel
+  if (vrActive) {
+    showVRAnswerFeedback(ev, qIdx, chosenIdx, isCorrect);
+  }
+
+  // Update score
+  document.getElementById('score-display').textContent = 'Балів: ' + gameState.score + ' / ' + (Object.keys(gameState.found).length * 2);
+
+  // Next question or finish evidence
+  setTimeout(function() {
+    quizAnswered = false; // reset for next question
+    vrQuizSelectedOpt = 0; // reset selection
+    if (gameState.currentQ < 1) {
+      gameState.currentQ = 1;
+      showQuizQuestion();
+    } else {
+      finishEvidenceQuiz();
+    }
+  }, 2500);
+}
+
+function showVRAnswerFeedback(ev, qIdx, chosenIdx, isCorrect) {
+  var quiz = ev.quiz[qIdx];
+  var ctx = vrInfoPanel.userData.ctx;
+  var w = 640, h = 400;
+  ctx.clearRect(0, 0, w, h);
+
+  // Header
+  ctx.fillStyle = isCorrect ? '#40cc40' : '#cc4040';
+  ctx.fillRect(0, 0, w, 6);
+
+  // Result
+  ctx.font = 'bold 24px sans-serif';
+  ctx.fillStyle = isCorrect ? '#60ee60' : '#ee6060';
+  ctx.fillText(isCorrect ? '✓ ПРАВИЛЬНО!' : '✗ НЕПРАВИЛЬНО', 16, 40);
+
+  // Show correct answer
+  if (!isCorrect) {
+    ctx.fillStyle = '#aaa';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Вірна відповідь:', 16, 75);
+    ctx.fillStyle = '#60ee60';
+    ctx.font = '14px sans-serif';
+    wrapTextVR(ctx, quiz.opts[quiz.correct], 16, 100, w - 32, 18);
+  }
+
+  // Score
+  ctx.fillStyle = '#888';
+  ctx.font = '13px monospace';
+  ctx.fillText('Балів: ' + gameState.score + ' / ' + gameState.totalQ, 16, h - 20);
+
+  vrInfoPanel.userData.texture.needsUpdate = true;
+}
+
+function finishEvidenceQuiz() {
+  document.getElementById('quiz-panel').style.display = 'none';
+  gameState.phase = 'search';
+  gameState.currentQuiz = null;
+  vrQuizSelectedOpt = 0;
+  quizAnswered = false;
+
+  // Hide VR info panel
+  if (vrInfoPanel) vrInfoPanel.visible = false;
+
+  hideEvCard();
+
+  var foundCount = Object.keys(gameState.found).length;
+  if (foundCount >= 7) {
+    showResults();
+  } else {
+    toast('Залишилось: ' + (7 - foundCount) + ' · Клікніть на сцену для продовження');
+  }
+}
+
+function showResults() {
+  gameState.phase = 'results';
+  var panel = document.getElementById('results-panel');
+  panel.style.display = 'block';
+
+  var percent = Math.round(gameState.score / gameState.totalQ * 100);
+  var grade = '';
+  if (percent >= 90) grade = 'Відмінно (А)';
+  else if (percent >= 75) grade = 'Добре (Б)';
+  else if (percent >= 60) grade = 'Задовільно (В)';
+  else grade = 'Незадовільно — потрібна додаткова підготовка';
+
+  var body = document.getElementById('results-body');
+  body.innerHTML =
+    'Знайдено доказів: <strong style="color:#e8d870">7 / 7</strong><br>' +
+    'Правильних відповідей: <strong style="color:#60cc60">' + gameState.score + ' / ' + gameState.totalQ + '</strong><br>' +
+    'Відсоток: <strong style="color:#fff">' + percent + '%</strong><br>' +
+    'Оцінка: <strong style="color:' + (percent >= 60 ? '#60cc60' : '#ee6060') + '">' + grade + '</strong>';
+
+  // Show all discovery rings
+  EVIDENCE.forEach(function(ev) {
+    var ring = scene.getObjectByName('discoveryRing_' + ev.id);
+    if (ring) {
+      ring.material.opacity = 0.5;
+      ring.material.color.setHex(gameState.found[ev.id] ? 0x40cc40 : 0xcc4040);
+    }
+  });
+
+  if (vrActive) updateVRResultsPanel();
+}
+
+function updateGameCounter() {
+  var foundCount = Object.keys(gameState.found).length;
+  document.getElementById('found-count').textContent = foundCount + ' / 7';
+  document.getElementById('score-display').textContent = 'Балів: ' + gameState.score + ' / ' + gameState.totalQ;
+}
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(function() { el.classList.remove('show'); }, 1500);
+}
+
+function toggleUV() {
+  uvMode = !uvMode;
+  document.getElementById('btn-uv').classList.toggle('on', uvMode);
+  if (uvMode) {
+    scene.background = new THREE.Color(0x030006);
+    scene.fog = new THREE.FogExp2(0x030006, 0.05);
+    renderer.toneMappingExposure = 0.25;
+    var uG = new THREE.Group();
+    uG.name = 'uvLayer';
+    var uvMat = new THREE.MeshBasicMaterial({ color: 0x00ff66, transparent: true });
+    [[-1,0.005,-1.3,0.14],[0.6,0.005,-2.7,0.07],[-0.7,0.005,-3.1,0.1],[1.8,0.005,-0.3,0.05],[0.3,0.005,0.2,0.08],[-0.4,0.005,-0.8,0.12],[-1.5,0.005,-2,0.06],[0.9,0.005,-3.5,0.04],[-2.2,0.005,-1.8,0.09]].forEach(function(t) {
+      var sp = new THREE.Mesh(new THREE.CircleGeometry(t[3], 16), uvMat.clone());
+      sp.material.opacity = 0.35 + Math.random() * 0.35;
+      sp.rotation.x = -Math.PI / 2;
+      sp.position.set(t[0], t[1], t[2]);
+      uG.add(sp);
+    });
+    [[-2,0.9,-4.98,0.08],[-1.6,0.5,-4.98,0.06],[3.1,1.15,-4.98,0.05]].forEach(function(t) {
+      var sp = new THREE.Mesh(new THREE.CircleGeometry(t[3], 12), uvMat.clone());
+      sp.material.opacity = 0.5;
+      sp.position.set(t[0], t[1], t[2]);
+      uG.add(sp);
+    });
+    var uvMat2 = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.45 });
+    var hpG = new THREE.Group();
+    hpG.add(new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), uvMat2));
+    for (var fi = 0; fi < 5; fi++) {
+      var fa = -0.4 + fi * 0.2;
+      var fLen = 0.04 + (fi === 2 ? 0.01 : 0) - (fi === 4 ? 0.015 : 0);
+      var finger = new THREE.Mesh(new THREE.CircleGeometry(0.012, 8), uvMat2);
+      finger.position.set(Math.sin(fa) * 0.055, 0.04 + Math.cos(fa) * fLen, 0);
+      hpG.add(finger);
+    }
+    hpG.position.set(3.05, 1.1, -4.985);
+    uG.add(hpG);
+    scene.add(uG);
+    toast('УФ-освітлення ✓');
+  } else {
+    scene.background = new THREE.Color(0x06060a);
+    scene.fog = new THREE.FogExp2(0x06060a, 0.04);
+    renderer.toneMappingExposure = 0.55;
+    var uvObj = scene.getObjectByName('uvLayer');
+    if (uvObj) scene.remove(uvObj);
+    toast('УФ-освітлення ✗');
+  }
+}
+
+function takeScreenshot() {
+  renderer.render(scene, camera);
+  var dataUrl = renderer.domElement.toDataURL('image/png');
+  var a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = 'crime_scene_' + Date.now() + '.png';
+  a.click();
+  toast('Фото збережено');
+}
+
+function exitToMenu() {
+  if (!confirm('Вийти в головне меню? Прогрес поточної сцени буде втрачено.')) return;
+  stopMusic();
+  // Stop animation loop
+  if (renderer && renderer.setAnimationLoop) {
+    renderer.setAnimationLoop(null);
+  }
+  // Exit pointer lock
+  if (document.exitPointerLock) document.exitPointerLock();
+  // Exit VR if active
+  if (renderer && renderer.xr && renderer.xr.isPresenting) {
+    renderer.xr.getSession().end();
+  }
+  // Reload the page to fully reset state — simplest reliable approach
+  window.location.reload();
+}
+
+async function enterVR() {
+  if (!navigator.xr) { alert('WebXR не підтримується'); return; }
+  try {
+    var session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+    });
+    renderer.xr.setSession(session);
+    vrActive = true;
+
+    // Reset dolly; XR will manage camera position
+    cameraGroup.position.set(0, 0, 0);
+    camera.position.set(0, 0, 0);
+
+    document.getElementById('ui').style.display = 'none';
+    document.getElementById('crosshair').style.display = 'none';
+
+    session.addEventListener('end', function() {
+      vrActive = false;
+      camera.position.set(0, PLAYER_STAND, 3.8);
+      document.getElementById('ui').style.display = '';
+      document.getElementById('crosshair').style.display = '';
+    });
+  } catch (e) {
+    alert('VR помилка: ' + e.message);
+  }
+}
+
+// ======================
+//  KEYBOARD INPUT
+// ======================
+function onKeyDown(e) {
+  initAudio();
+  switch (e.code) {
+    case 'KeyW': case 'ArrowUp': moveF = true; break;
+    case 'KeyS': case 'ArrowDown': moveB = true; break;
+    case 'KeyA': case 'ArrowLeft': moveL = true; break;
+    case 'KeyD': case 'ArrowRight': moveR = true; break;
+    case 'ShiftLeft': case 'ShiftRight': crouching = true; targetHeight = PLAYER_CROUCH; break;
+    case 'KeyF': flOn = !flOn; flashlight.visible = flOn; toast(flOn ? 'Ліхтарик ✓' : 'Ліхтарик ✗'); break;
+    case 'KeyE': takeScreenshot(); break;
+  }
+}
+
+function onKeyUp(e) {
+  switch (e.code) {
+    case 'KeyW': case 'ArrowUp': moveF = false; break;
+    case 'KeyS': case 'ArrowDown': moveB = false; break;
+    case 'KeyA': case 'ArrowLeft': moveL = false; break;
+    case 'KeyD': case 'ArrowRight': moveR = false; break;
+    case 'ShiftLeft': case 'ShiftRight': crouching = false; targetHeight = PLAYER_STAND; break;
+  }
+}
+
+function onMouseMove(e) {
+  if (!isLocked) return;
+  euler.setFromQuaternion(camera.quaternion);
+  euler.y -= e.movementX * 0.0018;
+  euler.x -= e.movementY * 0.0018;
+  euler.x = Math.max(-Math.PI / 2.1, Math.min(Math.PI / 2.1, euler.x));
+  camera.quaternion.setFromEuler(euler);
+}
+
+function onClick2D() {
+  if (!isLocked) return;
+
+  // If holding object — throw it
+  if (heldObject) {
+    var throwDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    var throwVel = throwDir.multiplyScalar(8);
+    throwVel.y += 2;
+    releaseObject(heldObject, throwVel);
+    heldObject = null;
+    animateHandCurl(rightHandMesh, 0);
+    if (rightHandMesh) rightHandMesh.userData.throwAnim = 1.0;
+    return;
+  }
+
+  // Try to discover evidence first
+  if (gameState.phase === 'search') {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    var hits = raycaster.intersectObjects(discoveryZones, false);
+    if (hits.length > 0) {
+      var ev = hits[0].object.userData;
+      if (ev && ev.id) {
+        discoverEvidence(ev);
+        return;
+      }
+    }
+    // Check proximity to evidence
+    hits = raycaster.intersectObjects(scene.children, true);
+    for (var i = 0; i < hits.length; i++) {
+      for (var ei = 0; ei < EVIDENCE.length; ei++) {
+        var ev = EVIDENCE[ei];
+        var dx = hits[i].point.x - ev.pos[0];
+        var dz = hits[i].point.z - ev.pos[2];
+        if (Math.sqrt(dx * dx + dz * dz) < 0.4) {
+          discoverEvidence(ev);
+          return;
+        }
+      }
+    }
+  }
+
+  // Try to grab an object
+  var camOrigin = camera.position.clone();
+  var camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  tryGrab(camOrigin, camDir, false);
+}
+
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+
+// ======================
+//  VR CONTROLLER UPDATES (per frame)
+//  Supports: Quest, Vive, Index, Pico, WMR
+//  Touchpads (axes 0,1) + Thumbsticks (axes 2,3)
+//  Left hand = movement, Right hand = snap turn
+// ======================
+var vrDebugLogged = false;
+var snapTurnCooldown = 0;
+
+function getStickValues(gamepad) {
+  // Check ALL axis pairs — different controllers map differently:
+  // Vive/WMR touchpad:   axes[0], axes[1]
+  // Quest/Index stick:   axes[2], axes[3]
+  // Some controllers:    axes[0], axes[1] for stick too
+  // We pick whichever pair has the biggest deflection
+  var bestX = 0, bestY = 0, bestMag = 0;
+
+  // Check pair 0,1 (touchpad or primary stick on some controllers)
+  if (gamepad.axes.length >= 2) {
+    var x0 = gamepad.axes[0] || 0;
+    var y0 = gamepad.axes[1] || 0;
+    var mag0 = Math.sqrt(x0 * x0 + y0 * y0);
+    if (mag0 > bestMag) { bestX = x0; bestY = y0; bestMag = mag0; }
+  }
+
+  // Check pair 2,3 (thumbstick on Quest/Index)
+  if (gamepad.axes.length >= 4) {
+    var x1 = gamepad.axes[2] || 0;
+    var y1 = gamepad.axes[3] || 0;
+    var mag1 = Math.sqrt(x1 * x1 + y1 * y1);
+    if (mag1 > bestMag) { bestX = x1; bestY = y1; bestMag = mag1; }
+  }
+
+  return { x: bestX, y: bestY, magnitude: bestMag };
+}
+
+function updateVRControllers(dt) {
+  var session = renderer.xr.getSession();
+  if (!session || !session.inputSources) return;
+
+  // Cooldown for snap turn
+  if (snapTurnCooldown > 0) snapTurnCooldown -= dt;
+
+  var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  var tempMatrix = new THREE.Matrix4();
+  var origin = new THREE.Vector3();
+  var direction = new THREE.Vector3();
+
+  // Debug: log controller info once
+  if (!vrDebugLogged && session.inputSources.length > 0) {
+    for (var di = 0; di < session.inputSources.length; di++) {
+      var ds = session.inputSources[di];
+      if (ds.gamepad) {
+        console.log('[VR] Controller', di, ':', ds.handedness,
+          '| axes:', ds.gamepad.axes.length,
+          '| buttons:', ds.gamepad.buttons.length,
+          '| profile:', ds.profiles ? ds.profiles.join(',') : 'unknown');
+      }
+    }
+    vrDebugLogged = true;
+  }
+
+  for (var si = 0; si < session.inputSources.length; si++) {
+    var source = session.inputSources[si];
+    if (!source.gamepad) continue;
+
+    var gp = source.gamepad;
+    var hand = source.handedness; // 'left', 'right', or 'none'
+    var isRight = (hand === 'right');
+    var isLeft = (hand === 'left');
+    var handIdx = isRight ? 0 : 1;
+
+    // Get the Three.js controller object
+    // Controller index mapping: we iterate inputSources which may not match getController index
+    // So we check both controllers and pick by matching matrixWorld
+    var ctrl = renderer.xr.getController(si);
+
+    // Get controller world ray
+    tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+    origin.setFromMatrixPosition(ctrl.matrixWorld);
+    direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+    // Current and previous button states
+    var prev = prevBtns[handIdx] || {};
+    var curr = {};
+    for (var bi = 0; bi < gp.buttons.length; bi++) {
+      curr[bi] = gp.buttons[bi].pressed;
+    }
+
+    // ======================================
+    //  TRIGGER (button 0) — discover evidence / quiz answer
+    // ======================================
+    if (curr[0] && !prev[0]) {
+      if (gameState.phase === 'quiz' && !quizAnswered) {
+        answerQuiz(vrQuizSelectedOpt);
+        tryHaptic(gp, 0.5, 120);
+      } else if (gameState.phase === 'search') {
+        raycaster.set(origin, direction);
+        var zoneHits = raycaster.intersectObjects(discoveryZones, false);
+        if (zoneHits.length > 0 && zoneHits[0].object.userData.id) {
+          discoverEvidence(zoneHits[0].object.userData);
+          tryHaptic(gp, 0.6, 150);
+        } else {
+          // Proximity check for evidence
+          for (var ei = 0; ei < EVIDENCE.length; ei++) {
+            var evChk = EVIDENCE[ei];
+            var evPos = new THREE.Vector3(evChk.pos[0], evChk.pos[1], evChk.pos[2]);
+            if (origin.distanceTo(evPos) < 1.5) {
+              discoverEvidence(evChk);
+              tryHaptic(gp, 0.6, 150);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // ======================================
+    //  GRIP (button 1) — GRAB or THROW (same button)
+    //  Press grip: if empty hand → grab nearest object
+    //  Press grip: if holding → throw it
+    //  Hold grip with nothing → teleport
+    // ======================================
+
+    var gripPressed = gp.buttons[1] && (gp.buttons[1].pressed || gp.buttons[1].value > 0.5);
+    var gripWasPressed = prev[1];
+
+    if (gripPressed && !gripWasPressed) {
+      if (vrHeldObject) {
+        // === ALREADY HOLDING → THROW ===
+        var throwVel = direction.clone().multiplyScalar(6);
+        throwVel.y += 1.5;
+        releaseObject(vrHeldObject, throwVel);
+        tryHaptic(gp, 0.5, 80);
+        vrHeldObject = null;
+      } else {
+        // === NOT HOLDING → TRY GRAB (proximity) ===
+        var closestObj = null;
+        var closestDist = 1.0;
+
+        for (var gi = 0; gi < grabbables.length; gi++) {
+          var gCandidate = grabbables[gi];
+          if (gCandidate.held) continue;
+          var objPos = new THREE.Vector3();
+          gCandidate.mesh.getWorldPosition(objPos);
+          var d = origin.distanceTo(objPos);
+          if (d < closestDist) {
+            closestDist = d;
+            closestObj = gCandidate;
+          }
+        }
+
+        if (closestObj) {
+          closestObj.held = true;
+          closestObj.onGround = false;
+          closestObj.vel.set(0, 0, 0);
+          if (closestObj.isBodyPart) closestObj.wasDisturbed = true;
+          vrHeldObject = closestObj;
+          ctrl.add(closestObj.mesh);
+          closestObj.mesh.position.set(0, 0, -0.15);
+          closestObj.mesh.rotation.set(0, 0, 0);
+          tryHaptic(gp, 0.6, 120);
+          toast(closestObj.name);
+        }
+      }
+    }
+
+    // --- GRIP HELD with nothing: teleport ---
+    if (gripPressed && !vrHeldObject) {
+      var ray = new THREE.Ray(origin, direction);
+      var target = new THREE.Vector3();
+      if (ray.intersectPlane(floorPlane, target)) {
+        if (Math.abs(target.x) < 4.5 && Math.abs(target.z) < 4.5) {
+          teleportMarker.position.set(target.x, 0.01, target.z);
+          teleportMarker.visible = true;
+          ctrl.userData.teleportTarget = target.clone();
+        } else {
+          teleportMarker.visible = false;
+          ctrl.userData.teleportTarget = null;
+        }
+      }
+    }
+
+    // --- GRIP RELEASED with nothing: teleport execute ---
+    if (!gripPressed && gripWasPressed && !vrHeldObject) {
+      if (ctrl.userData && ctrl.userData.teleportTarget) {
+        cameraGroup.position.x = ctrl.userData.teleportTarget.x;
+        cameraGroup.position.z = ctrl.userData.teleportTarget.z;
+        tryHaptic(gp, 0.3, 80);
+        ctrl.userData.teleportTarget = null;
+        teleportMarker.visible = false;
+      }
+    }
+    if (!gripPressed) teleportMarker.visible = false;
+
+    // ======================================
+    //  A/X (button 4) — cycle modes OR cycle quiz answers
+    // ======================================
+    if (gp.buttons.length > 4 && curr[4] && !prev[4]) {
+      if (gameState.phase === 'quiz' && !quizAnswered) {
+        // Cycle through quiz options in VR
+        var maxOpts = gameState.currentQuiz ? gameState.currentQuiz.quiz[gameState.currentQ].opts.length : 4;
+        vrQuizSelectedOpt = (vrQuizSelectedOpt + 1) % maxOpts;
+        if (vrActive) updateVRQuizHighlight();
+        tryHaptic(gp, 0.2, 40);
+      } else if (gameState.phase === 'search') {
+        vrModeCycle = (vrModeCycle + 1) % 3;
+        if (vrModeCycle === 0) { if (uvMode) toggleUV(); }
+        else if (vrModeCycle === 1) { if (!uvMode) toggleUV(); }
+        else if (vrModeCycle === 2) { if (uvMode) toggleUV(); }
+        tryHaptic(gp, 0.4, 60);
+      }
+    }
+
+    // ======================================
+    //  B/Y (button 5) — confirm quiz answer or toggle UV
+    // ======================================
+    if (gp.buttons.length > 5 && curr[5] && !prev[5]) {
+      if (gameState.phase === 'quiz' && !quizAnswered) {
+        answerQuiz(vrQuizSelectedOpt);
+        tryHaptic(gp, 0.5, 100);
+      } else if (gameState.phase === 'search') {
+        toggleUV();
+        tryHaptic(gp, 0.3, 50);
+      }
+    }
+
+    // ======================================
+    //  TOUCHPAD / THUMBSTICK — MOVEMENT & TURN
+    //  Checks axes[0,1] AND axes[2,3]
+    //  LEFT hand  → smooth locomotion (walk)
+    //  RIGHT hand → snap turn (45° increments)
+    // ======================================
+    var stick = getStickValues(gp);
+    var DEADZONE = 0.12;
+
+    if (stick.magnitude > DEADZONE) {
+      if (isLeft || hand === 'none') {
+        // === LEFT STICK/TOUCHPAD: SMOOTH LOCOMOTION ===
+        var moveSpeed = 3.0 * dt; // meters per second * delta time
+
+        // Direction based on HEAD orientation (not controller)
+        var headDir = new THREE.Vector3(0, 0, -1);
+        headDir.applyQuaternion(camera.quaternion);
+        headDir.y = 0;
+        headDir.normalize();
+
+        var headRight = new THREE.Vector3(1, 0, 0);
+        headRight.applyQuaternion(camera.quaternion);
+        headRight.y = 0;
+        headRight.normalize();
+
+        // stick.y: forward on touchpad/stick = move forward
+        // stick.x: right on touchpad/stick = move right (inverted)
+        cameraGroup.position.addScaledVector(headDir, stick.y * moveSpeed);
+        cameraGroup.position.addScaledVector(headRight, -stick.x * moveSpeed);
+
+        // Clamp to room bounds
+        cameraGroup.position.x = Math.max(-4.5, Math.min(4.5, cameraGroup.position.x));
+        cameraGroup.position.z = Math.max(-4.5, Math.min(4.5, cameraGroup.position.z));
+        var vrc = resolvePlayerCollision(cameraGroup.position.x, cameraGroup.position.z);
+        cameraGroup.position.x = vrc.x; cameraGroup.position.z = vrc.z;
+      }
+
+      if (isRight) {
+        // === RIGHT STICK/TOUCHPAD: SNAP TURN ===
+        if (snapTurnCooldown <= 0 && Math.abs(stick.x) > 0.5) {
+          var turnAngle = stick.x > 0 ? -Math.PI / 4 : Math.PI / 4; // 45° snap
+          cameraGroup.rotateY(turnAngle);
+          snapTurnCooldown = 0.35; // 350ms cooldown between turns
+          tryHaptic(gp, 0.2, 40);
+        }
+      }
+    }
+
+    // Save button states for edge detection
+    prevBtns[handIdx] = curr;
+  }
+}
+
+function tryHaptic(gp, intensity, duration) {
+  try {
+    if (gp.hapticActuators && gp.hapticActuators.length > 0) {
+      gp.hapticActuators[0].pulse(intensity, duration);
+    }
+    if (gp.vibrationActuator) {
+      gp.vibrationActuator.playEffect('dual-rumble', {
+        duration: duration,
+        strongMagnitude: intensity,
+        weakMagnitude: intensity * 0.5
+      }).catch(function() {});
+    }
+  } catch (e) { /* ignore haptic errors */ }
+}
+
+function updateVRQuizPanel(ev, qIdx) {
+  var quiz = ev.quiz[qIdx];
+  var ctx = vrInfoPanel.userData.ctx;
+  var w = 640, h = 400;
+  ctx.clearRect(0, 0, w, h);
+
+  // Header
+  ctx.fillStyle = '#5aa8ee';
+  ctx.fillRect(0, 0, w, 5);
+
+  ctx.fillStyle = '#5aa8ee';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText('ДОКАЗ #' + ev.id + ' · ПИТАННЯ ' + (qIdx + 1) + '/2', 20, 30);
+
+  // Question
+  ctx.fillStyle = '#eee';
+  ctx.font = '17px sans-serif';
+  wrapTextVR(ctx, quiz.q, 20, 60, w - 40, 22);
+
+  // Options
+  var labels = ['А', 'Б', 'В', 'Г'];
+  quiz.opts.forEach(function(opt, i) {
+    var y = 140 + i * 55;
+    ctx.fillStyle = (i === vrQuizSelectedOpt) ? 'rgba(100,180,255,0.3)' : 'rgba(255,255,255,0.05)';
+    ctx.fillRect(16, y - 16, w - 32, 44);
+    ctx.strokeStyle = (i === vrQuizSelectedOpt) ? '#5aa8ee' : 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = (i === vrQuizSelectedOpt) ? 2 : 1;
+    ctx.strokeRect(16, y - 16, w - 32, 44);
+    ctx.fillStyle = (i === vrQuizSelectedOpt) ? '#fff' : '#bbb';
+    ctx.font = (i === vrQuizSelectedOpt) ? 'bold 15px sans-serif' : '14px sans-serif';
+    ctx.fillText(labels[i] + ')  ' + opt, 28, y + 10);
+  });
+
+  ctx.fillStyle = '#666';
+  ctx.font = '12px monospace';
+  ctx.fillText('A/X=обрати · B/Y або Тригер=підтвердити', 20, h - 12);
+
+  vrInfoPanel.userData.texture.needsUpdate = true;
+  vrInfoPanel.visible = true;
+
+  // Position panel in front of camera
+  var camPos = new THREE.Vector3();
+  var camDir = new THREE.Vector3(0, 0, -1);
+  camera.getWorldPosition(camPos);
+  camera.getWorldDirection(camDir);
+  vrInfoPanel.position.copy(camPos).add(camDir.multiplyScalar(1.8));
+  vrInfoPanel.position.y = Math.max(vrInfoPanel.position.y, 1.2);
+  vrInfoPanel.lookAt(camPos);
+}
+
+function updateVRQuizHighlight() {
+  if (!gameState.currentQuiz) return;
+  updateVRQuizPanel(gameState.currentQuiz, gameState.currentQ);
+}
+
+function updateVRResultsPanel() {
+  var ctx = vrInfoPanel.userData.ctx;
+  var w = 640, h = 400;
+  ctx.clearRect(0, 0, w, h);
+
+  var percent = Math.round(gameState.score / gameState.totalQ * 100);
+
+  ctx.fillStyle = '#40cc40';
+  ctx.fillRect(0, 0, w, 6);
+
+  ctx.fillStyle = '#60cc60';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('Огляд завершено!', 16, 35);
+
+  ctx.fillStyle = '#ccc';
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Знайдено: 7 / 7', 16, 75);
+  ctx.fillText('Правильних: ' + gameState.score + ' / ' + gameState.totalQ, 16, 100);
+  ctx.fillText('Відсоток: ' + percent + '%', 16, 125);
+
+  var grade = percent >= 90 ? 'Відмінно (А)' : percent >= 75 ? 'Добре (Б)' : percent >= 60 ? 'Задовільно (В)' : 'Незадовільно';
+  ctx.fillStyle = percent >= 60 ? '#60cc60' : '#ee6060';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('Оцінка: ' + grade, 16, 165);
+
+  ctx.fillStyle = '#555';
+  ctx.font = '10px monospace';
+  ctx.fillText('© Самий класний і неповторний А.М. УДОД', 16, h - 10);
+
+  vrInfoPanel.userData.texture.needsUpdate = true;
+  vrInfoPanel.visible = true;
+}
+
+function wrapTextVR(ctx, text, x, y, maxW, lineH) {
+  var words = text.split(' ');
+  var line = '';
+  for (var i = 0; i < words.length; i++) {
+    var test = line + words[i] + ' ';
+    if (ctx.measureText(test).width > maxW && line !== '') {
+      ctx.fillText(line, x, y);
+      line = words[i] + ' ';
+      y += lineH;
+    } else {
+      line = test;
+    }
+  }
+  ctx.fillText(line, x, y);
+}
+
+// ======================
+//  AUDIO SYSTEM (Web Audio API — без файлів)
+// ======================
+var sfxCtx = null, sfxMaster = null;
+var _stepTimer = 0, _stepPhase = 0;
+
+function initAudio() {
+  if (sfxCtx) return;
+  try {
+    sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+    sfxMaster = sfxCtx.createGain();
+    sfxMaster.gain.value = 0.55;
+    sfxMaster.connect(sfxCtx.destination);
+  } catch(e) { sfxCtx = null; }
+}
+function _sfxWake() {
+  if (!sfxCtx) initAudio();
+  if (sfxCtx && sfxCtx.state === 'suspended') sfxCtx.resume();
+}
+// Тон через осцилятор
+function _tone(freq, type, dur, vol, freqEnd, t0) {
+  if (!sfxCtx) return;
+  var t = t0 || sfxCtx.currentTime;
+  var o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+  o.connect(g); g.connect(sfxMaster);
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur * 0.85);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+// Шум (удар/кроки)
+function _noise(dur, vol, cutoff, t0) {
+  if (!sfxCtx) return;
+  var t = t0 || sfxCtx.currentTime;
+  var sr = sfxCtx.sampleRate, len = Math.ceil(sr * dur);
+  var buf = sfxCtx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / len * 20);
+  var src = sfxCtx.createBufferSource();
+  src.buffer = buf;
+  var flt = sfxCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = cutoff || 300;
+  var g = sfxCtx.createGain(); g.gain.value = vol || 0.2;
+  src.connect(flt); flt.connect(g); g.connect(sfxMaster);
+  src.start(t);
+}
+// --- Конкретні звуки ---
+function sfxDiscover() {
+  _sfxWake();
+  _tone(520, 'sine', 0.10, 0.20, 1040);
+  _tone(1040, 'sine', 0.28, 0.12, null, sfxCtx.currentTime + 0.09);
+}
+function sfxGrab() {
+  _sfxWake();
+  _noise(0.05, 0.15, 700);
+  _tone(190, 'triangle', 0.07, 0.13, 95);
+}
+function sfxThrow() {
+  _sfxWake();
+  _tone(230, 'triangle', 0.10, 0.11, 75);
+  _noise(0.07, 0.09, 1400);
+}
+function sfxImpact(speed) {
+  _sfxWake();
+  var v = Math.min(Math.max(speed * 0.035, 0.06), 0.38);
+  _noise(0.16, v, 200 + speed * 6);
+  if (speed > 3.5) _tone(80, 'triangle', 0.10, v * 0.5, 45);
+}
+function sfxCorrect() {
+  _sfxWake();
+  var t = sfxCtx.currentTime;
+  [523, 659, 784].forEach(function(f, i) { _tone(f, 'sine', 0.22, 0.17, null, t + i * 0.10); });
+}
+function sfxWrong() {
+  _sfxWake();
+  _tone(220, 'sawtooth', 0.08, 0.18, 170);
+  _tone(155, 'sawtooth', 0.14, 0.14, 95, sfxCtx.currentTime + 0.07);
+}
+function sfxStep(ph) {
+  if (!sfxCtx) return;
+  _noise(0.06, 0.05 + (ph % 2) * 0.02, 380 + (ph % 2) * 180);
+}
+
+// ======================
+//  TRAGIC AMBIENT MUSIC
+// ======================
+var musicGain = null, musicPlaying = false;
+var _mChIdx = 0, _mTimers = [];
+
+// Прогресія акордів: Am → Dm → F → E (трагічний мінор)
+var _MCH = [
+  [55.0, 110.0, 130.8, 164.8],   // Am:  A1 A2 C3 E3
+  [73.4, 146.8, 174.6, 220.0],   // Dm:  D2 D3 F3 A3
+  [87.3, 130.8, 174.6, 261.6],   // F:   F2 C3 F3 C4
+  [82.4, 123.5, 164.8, 207.7],   // E:   E2 B2 E3 G#3
+];
+
+// Мелодична лінія — спадна фраза в A-мінорі, петля 32 с
+var _MMEL = [
+  [1.0, 440], [4.5, 392], [8.0, 349.2], [11.5, 329.6],
+  [15.0, 293.7], [18.5, 349.2], [22.0, 392], [25.5, 440],
+  [28.0, 392], [30.5, 329.6],
+];
+
+function startMusic() {
+  if (!sfxCtx || musicPlaying) return;
+  musicPlaying = true;
+  musicGain = sfxCtx.createGain();
+  musicGain.gain.setValueAtTime(0.001, sfxCtx.currentTime);
+  musicGain.gain.linearRampToValueAtTime(0.17, sfxCtx.currentTime + 7);
+  musicGain.connect(sfxCtx.destination);
+  document.getElementById('btn-music').classList.add('on');
+  _mDrone();
+  _mChords();
+  _mMelody();
+}
+
+function stopMusic() {
+  if (!musicPlaying || !musicGain) return;
+  musicPlaying = false;
+  _mTimers.forEach(function(t) { clearTimeout(t); });
+  _mTimers = [];
+  var t = sfxCtx.currentTime;
+  musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+  musicGain.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+  document.getElementById('btn-music').classList.remove('on');
+}
+
+function toggleMusic() {
+  if (musicPlaying) { stopMusic(); toast('Музику вимкнено'); }
+  else { if (!sfxCtx) initAudio(); startMusic(); toast('Музику увімкнено'); }
+}
+
+// Шар 1: безперервний басовий дрон A1 + E1
+function _mDrone() {
+  [55.0, 41.2, 82.4].forEach(function(f, i) {
+    var osc = sfxCtx.createOscillator();
+    var flt = sfxCtx.createBiquadFilter();
+    var g   = sfxCtx.createGain();
+    var lfo = sfxCtx.createOscillator();
+    var lfoG = sfxCtx.createGain();
+    lfo.frequency.value = 0.22 + i * 0.06;
+    lfoG.gain.value = f * 0.005;
+    lfo.connect(lfoG); lfoG.connect(osc.frequency);
+    osc.type = 'triangle'; osc.frequency.value = f;
+    flt.type = 'lowpass'; flt.frequency.value = 130; flt.Q.value = 3.5;
+    g.gain.value = [0.20, 0.12, 0.09][i];
+    osc.connect(flt); flt.connect(g); g.connect(musicGain);
+    lfo.start(); osc.start();
+  });
+}
+
+// Шар 2: повільні пад-акорди зі crossfade
+function _mChords() {
+  if (!musicPlaying) return;
+  var ch = _MCH[_mChIdx % _MCH.length];
+  var t = sfxCtx.currentTime, DUR = 10.0;
+  ch.forEach(function(freq, i) {
+    var osc = sfxCtx.createOscillator();
+    var flt = sfxCtx.createBiquadFilter();
+    var g   = sfxCtx.createGain();
+    osc.type = i < 2 ? 'sawtooth' : 'triangle';
+    osc.frequency.value = freq;
+    flt.type = 'lowpass';
+    flt.frequency.value = 380 + i * 130; flt.Q.value = 1.8;
+    var v = [0.11, 0.09, 0.07, 0.05][i];
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 3.2);
+    g.gain.setValueAtTime(v, t + DUR - 2.5);
+    g.gain.linearRampToValueAtTime(0.001, t + DUR + 1.2);
+    osc.connect(flt); flt.connect(g); g.connect(musicGain);
+    osc.start(t); osc.stop(t + DUR + 1.5);
+  });
+  _mChIdx++;
+  _mTimers.push(setTimeout(function() { _mChords(); }, (DUR - 1.5) * 1000));
+}
+
+// Шар 3: розріджена мелодична лінія (скрипкоподібний тон)
+function _mMelody() {
+  if (!musicPlaying) return;
+  var t = sfxCtx.currentTime, LOOP = 32.0;
+  _MMEL.forEach(function(n) {
+    var freq = n[1], delay = n[0];
+    var osc = sfxCtx.createOscillator();
+    var flt = sfxCtx.createBiquadFilter();
+    var g   = sfxCtx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.value = freq;
+    flt.type = 'bandpass'; flt.frequency.value = freq; flt.Q.value = 7;
+    var nt = t + delay;
+    g.gain.setValueAtTime(0, nt);
+    g.gain.linearRampToValueAtTime(0.09, nt + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, nt + 2.4);
+    osc.connect(flt); flt.connect(g); g.connect(musicGain);
+    osc.start(nt); osc.stop(nt + 2.8);
+  });
+  _mTimers.push(setTimeout(function() { _mMelody(); }, LOOP * 1000));
+}
+
+// ======================
+//  RENDER LOOP
+// ======================
+function render() {
+  var dt = Math.min(clock.getDelta(), 0.05);
+  var time = clock.getElapsedTime();
+
+  // Desktop movement
+  if (isLocked && !vrActive) {
+    playerHeight += (targetHeight - playerHeight) * 5 * dt;
+    velocity.x -= velocity.x * 9 * dt;
+    velocity.z -= velocity.z * 9 * dt;
+
+    var speed = crouching ? 1.5 : 3.2;
+    var dirX = Number(moveR) - Number(moveL);
+    var dirZ = Number(moveF) - Number(moveB);
+    var len = Math.sqrt(dirX * dirX + dirZ * dirZ);
+    if (len > 0) { dirX /= len; dirZ /= len; }
+
+    if (moveF || moveB) velocity.z -= dirZ * speed * dt;
+    if (moveL || moveR) velocity.x -= dirX * speed * dt;
+
+    var fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    fwd.y = 0; fwd.normalize();
+    var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    right.y = 0; right.normalize();
+
+    camera.position.addScaledVector(fwd, -velocity.z);
+    camera.position.addScaledVector(right, -velocity.x);
+    camera.position.x = Math.max(-4.6, Math.min(4.6, camera.position.x));
+    camera.position.z = Math.max(-4.6, Math.min(4.6, camera.position.z));
+    var rc = resolvePlayerCollision(camera.position.x, camera.position.z);
+    camera.position.x = rc.x; camera.position.z = rc.z;
+    camera.position.y = playerHeight;
+    // Кроки
+    if (moveF || moveB || moveL || moveR) {
+      _stepTimer += dt;
+      var _si = crouching ? 0.58 : 0.36;
+      if (_stepTimer >= _si) { _stepTimer = 0; sfxStep(_stepPhase++); }
+    } else { _stepTimer = 0; }
+  }
+
+  // VR controllers
+  if (vrActive) {
+    updateVRControllers(dt);
+    // VR info panel faces camera
+    if (vrInfoPanel.visible) {
+      var camWorldPos = new THREE.Vector3();
+      camera.getWorldPosition(camWorldPos);
+      vrInfoPanel.lookAt(camWorldPos);
+    }
+  }
+
+  // ===== DESKTOP FPS HANDS =====
+  if (leftHandMesh && !isLocked && !vrActive) {
+    leftHandMesh.visible = false; rightHandMesh.visible = false;
+  }
+  if (!vrActive && isLocked && leftHandMesh && rightHandMesh) {
+    var breathY = Math.sin(time * 1.1) * 0.004;
+    var walkBob = ((moveF||moveB||moveL||moveR)&&isLocked)?Math.sin(time*8)*0.008:0;
+    var walkSway = ((moveF||moveB||moveL||moveR)&&isLocked)?Math.sin(time*4)*0.006:0;
+    var tmp2 = new THREE.Vector3();
+    tmp2.set(0.22+walkSway*0.5, -0.30+breathY+walkBob, -0.46).applyQuaternion(camera.quaternion);
+    rightHandMesh.position.copy(camera.position).add(tmp2);
+    rightHandMesh.quaternion.multiplyQuaternions(camera.quaternion.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18,-0.12,0.30)));
+    rightHandMesh.visible = true;
+    tmp2.set(-0.22-walkSway*0.5, -0.32+breathY+walkBob*0.8, -0.44).applyQuaternion(camera.quaternion);
+    leftHandMesh.position.copy(camera.position).add(tmp2);
+    leftHandMesh.quaternion.multiplyQuaternions(camera.quaternion.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18,0.12,-0.30)));
+    leftHandMesh.visible = true;
+    if (rightHandMesh.userData && rightHandMesh.userData.throwAnim > 0) {
+      rightHandMesh.userData.throwAnim -= dt * 5;
+      var ta = Math.max(0, rightHandMesh.userData.throwAnim);
+      rightHandMesh.position.add(new THREE.Vector3(0,0.05,-0.12*ta).applyQuaternion(camera.quaternion));
+    }
+  }
+  function _updCurl(hm,dtt){
+    if(!hm||!hm.userData)return;
+    var ud=hm.userData,t=(ud.curl||0)+((ud.targetCurl||0)-(ud.curl||0))*Math.min(1,10*dtt);
+    ud.curl=t;_applyCurl(ud,t);
+  }
+  _updCurl(leftHandMesh,dt); _updCurl(rightHandMesh,dt);
+  for(var _vci=0;_vci<vrControllers.length;_vci++){var _vc=vrControllers[_vci];if(_vc&&_vc.userData&&_vc.userData.handMesh)_updCurl(_vc.userData.handMesh,dt);}
+
+  // Dust particles
+  if (dustParticles) {
+    var pos = dustParticles.geometry.attributes.position;
+    var vel = dustParticles.geometry.userData.velocities;
+    for (var i = 0; i < pos.count; i++) {
+      var i3 = i * 3;
+      pos.array[i3]     += vel[i3]     + Math.sin(time * 0.3 + i) * 0.0002;
+      pos.array[i3 + 1] += vel[i3 + 1] + Math.sin(time * 0.2 + i * 0.5) * 0.0001;
+      pos.array[i3 + 2] += vel[i3 + 2] + Math.cos(time * 0.25 + i) * 0.0002;
+      if (Math.abs(pos.array[i3]) > ROOM_W / 2) pos.array[i3] *= -0.9;
+      if (pos.array[i3 + 1] > ROOM_H || pos.array[i3 + 1] < 0) vel[i3 + 1] *= -1;
+      if (Math.abs(pos.array[i3 + 2]) > ROOM_D / 2) pos.array[i3 + 2] *= -0.9;
+    }
+    pos.needsUpdate = true;
+  }
+
+  // Physics update
+  updatePhysics(dt);
+
+  // Discovery ring pulse for found evidence
+  EVIDENCE.forEach(function(ev, i) {
+    if (gameState.found[ev.id]) {
+      var ring = scene.getObjectByName('discoveryRing_' + ev.id);
+      if (ring) {
+        ring.material.opacity = 0.2 + Math.sin(time * 2 + i * 0.7) * 0.15;
+      }
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
